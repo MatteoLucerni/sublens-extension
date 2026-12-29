@@ -38,11 +38,14 @@ const STYLE_PROPS = [
   "text-shadow",
   "line-height",
   "text-align",
+  "direction",
   "letter-spacing"
 ];
 const TOKEN_REGEX = /[\p{L}\p{M}'’]+|[^\p{L}\p{M}'’]+/gu;
 const NON_WORD_CHAR_REGEX = /[^\p{L}\p{M}'’]/gu;
 const LETTER_REGEX = /\p{L}/u;
+const LEADING_QUOTES_REGEX = /^['’]+/;
+const TRAILING_QUOTES_REGEX = /['’]+$/;
 
 const SELECTION_DEBOUNCE_MS = 1200;
 const CUE_HISTORY_EPSILON_SEC = 0.05;

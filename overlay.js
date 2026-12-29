@@ -70,6 +70,10 @@ function findStyleSource(lineEl) {
   return textNode?.parentElement ?? lineEl;
 }
 
+function isVerticalLine(lineEl) {
+  return getComputedStyle(findStyleSource(lineEl)).writingMode !== "horizontal-tb";
+}
+
 function getLineText(lineEl) {
   const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   let text = "";
@@ -397,14 +401,34 @@ function checkOverlayLayout() {
   updateBackButton();
 }
 
+function getUnquotedParts(parts) {
+  const unquoted = [...parts];
+  let openIndex = -1;
+  parts.forEach((part, i) => {
+    const isWord = LETTER_REGEX.test(part);
+    const isQuote = !isWord && LEADING_QUOTES_REGEX.test(part);
+    const opensQuote = LEADING_QUOTES_REGEX.test(part) || (isWord && /‘$/.test(parts[i - 1] ?? ""));
+    if (opensQuote && (isWord || openIndex === -1)) {
+      openIndex = i;
+      if (isQuote) return;
+    }
+    if (openIndex === -1 || !TRAILING_QUOTES_REGEX.test(part)) return;
+    unquoted[openIndex] = unquoted[openIndex].replace(LEADING_QUOTES_REGEX, "");
+    unquoted[i] = unquoted[i].replace(TRAILING_QUOTES_REGEX, "");
+    openIndex = -1;
+  });
+  return unquoted;
+}
+
 function buildTokens(text) {
   const parts = text.match(TOKEN_REGEX) ?? [];
-  return parts.map((part) => {
+  const unquoted = getUnquotedParts(parts);
+  return parts.map((part, i) => {
     if (!LETTER_REGEX.test(part)) return document.createTextNode(part);
 
     const span = document.createElement("span");
     span.className = "nse-word";
-    span.dataset.word = part;
+    span.dataset.word = unquoted[i];
     span.textContent = part;
     return span;
   });
@@ -493,6 +517,7 @@ function reconcileLines(lineContainers) {
   for (let i = 0; i < activeLines.length; i++) {
     if (!usedOldIndexes.has(i)) {
       removeOverlay(activeLines[i].overlay);
+      activeLines[i].lineEl.style.visibility = "";
       endedLines.push(activeLines[i]);
       hasRemovedCue = true;
     }

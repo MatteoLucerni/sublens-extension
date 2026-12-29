@@ -42,7 +42,7 @@ function filterIgnoredLines(lines) {
   return lines.filter((lineEl) => !PLATFORM.isIgnoredLine(lineEl));
 }
 
-function getLineContainers(container) {
+function findLineContainers(container) {
   const matches = filterIgnoredLines(Array.from(container.querySelectorAll(PLATFORM.lineContainerSelector)));
   if (matches.length > 0) return matches;
   if (PLATFORM.lineContainerFallbackSelector) {
@@ -51,6 +51,14 @@ function getLineContainers(container) {
   }
   if (PLATFORM.allowContainerTextFallback === false) return [];
   return container.textContent.trim() ? [container] : [];
+}
+
+function getLineContainers(container) {
+  return findLineContainers(container).filter((lineEl) => {
+    const vertical = isVerticalLine(lineEl);
+    lineEl.toggleAttribute("data-nse-vertical", vertical);
+    return !vertical;
+  });
 }
 
 function logDomSnapshot(container) {

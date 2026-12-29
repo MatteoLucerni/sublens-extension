@@ -32,11 +32,11 @@ Subtitles can be blurred so you test your listening before reading. Blur is off 
 
 ### Click to Translate & Define
 
-**Click** any subtitle word for its translation and dictionary entry. **Ctrl/Cmd+click** additional words to combine them into one selection before looking them up, or **click and drag** across a line to select a whole phrase. The popup appears instantly with a loading spinner, then fills in with the translation, dictionary entries and example sentences, placed above the subtitles when they sit in the lower half of the video and below them otherwise.
+**Click** any subtitle word for its translation and dictionary entry. **Ctrl/Cmd+click** additional words to combine them into one selection before looking them up, or **click and drag** across a line to select a whole phrase. The popup appears instantly with a loading spinner, then fills in with the translation, dictionary entries and example sentences, placed above the subtitles when they sit in the lower half of the video and below them otherwise. A long result scrolls inside the popup. Single quotes around a word or phrase are left out when you click a word.
 
 ### Pronunciation
 
-The selected word or phrase can be pronounced in the subtitle's source language, fetched through Google Translate's text-to-speech endpoint. A speaker button in the popup is always available to play the pronunciation on demand. The **Auto-pronounce on selection** toggle in the popup controls only whether the pronunciation also plays automatically as soon as the translation popup opens.
+The selected word or phrase can be pronounced in the subtitle's source language, fetched through Google Translate's text-to-speech endpoint. A speaker button in the popup is always available to play the pronunciation on demand. The **Auto-pronounce on selection** toggle in the popup controls only whether the pronunciation also plays automatically as soon as the translation popup opens. Closing the popup stops it.
 
 ### Auto-Pause on Hover
 
@@ -48,7 +48,7 @@ Press the **Left Arrow** key while a subtitle is on screen to restart that line 
 
 ### Stable Overlay Positioning
 
-Overlays follow the position and alignment (left, center or right) of the native captions' text, kept inside the video (long lines shrink to fit), stacked without overlaps (a caption shown at the top of the video stays there), and re-laid out automatically after fullscreen, window resize or YouTube theater mode. While you hover a subtitle, select words or read the translation popup, the overlay never moves under your cursor, unless the player itself changes size or position: in that case the subtitles and the open popup follow it.
+Overlays follow the position and alignment (left, center or right) of the native captions' text, kept inside the video (long lines shrink to fit), stacked without overlaps (a caption shown at the top of the video stays there), and re-laid out automatically after fullscreen, window resize or YouTube theater mode. While you hover a subtitle, select words or read the translation popup, the overlay never moves under your cursor, unless the player itself changes size or position: in that case the subtitles and the open popup follow it. Right-to-left subtitles keep their direction, and vertical subtitles are left as the player draws them, without clickable words.
 
 ### Language Selection
 

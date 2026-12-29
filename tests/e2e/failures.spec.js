@@ -75,6 +75,6 @@ test("fails cleanly in tabs left open after the extension reloads", async ({ ope
   await worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
   await player.page.waitForTimeout(1500);
   await player.words.first().click();
-  await expect(player.popup.locator(".nse-error")).toHaveText("Translation unavailable");
+  await expect(player.popup.locator(".nse-error")).toHaveText("Sublens was updated. Reload the page.");
   expect(errors).toEqual([]);
 });

@@ -5,6 +5,7 @@ let containerWatchdog = null;
 let containerSyncTimer = null;
 let videoResizeObserver = null;
 let observedVideo = null;
+let lastPointerTarget = null;
 
 async function seekPlayer(timeMs) {
   if (!PLATFORM.usesBackgroundSeek) {
@@ -33,42 +34,6 @@ function findCanonicalContainer() {
   return null;
 }
 
-function findSubtitleContainer() {
-  const canonical = findCanonicalContainer();
-  if (canonical) {
-    log("container found via selector", canonical);
-    return canonical;
-  }
-  if (PLATFORM.allowStructuralFallback === false) return null;
-  const fallback = findStructuralFallback();
-  if (fallback) log("container found via structural fallback", fallback);
-  return fallback;
-}
-
-function findStructuralFallback() {
-  const video = getVideo();
-  if (!video) {
-    log("structural fallback: no video element found");
-    return null;
-  }
-  const videoRect = video.getBoundingClientRect();
-
-  for (const div of document.querySelectorAll("div")) {
-    if (getComputedStyle(div).position !== "absolute") continue;
-    if (!div.textContent.trim()) continue;
-
-    const rect = div.getBoundingClientRect();
-    const insideVideo =
-      rect.left >= videoRect.left &&
-      rect.right <= videoRect.right &&
-      rect.top >= videoRect.top &&
-      rect.bottom <= videoRect.bottom;
-
-    if (insideVideo) return div.parentElement ?? div;
-  }
-  return null;
-}
-
 function hasImageSubtitles(container) {
   return !!container.querySelector("svg, img");
 }
@@ -78,7 +43,7 @@ function filterIgnoredLines(lines) {
   return lines.filter((lineEl) => !PLATFORM.isIgnoredLine(lineEl));
 }
 
-function getLineContainers(container) {
+function findLineContainers(container) {
   const matches = filterIgnoredLines(Array.from(container.querySelectorAll(PLATFORM.lineContainerSelector)));
   if (matches.length > 0) return matches;
   if (PLATFORM.lineContainerFallbackSelector) {
@@ -87,6 +52,14 @@ function getLineContainers(container) {
   }
   if (PLATFORM.allowContainerTextFallback === false) return [];
   return container.textContent.trim() ? [container] : [];
+}
+
+function getLineContainers(container) {
+  return findLineContainers(container).filter((lineEl) => {
+    const vertical = isVerticalLine(lineEl);
+    lineEl.toggleAttribute("data-nse-vertical", vertical);
+    return !vertical;
+  });
 }
 
 function logDomSnapshot(container) {
@@ -116,6 +89,7 @@ function processSubtitle(container) {
 
   const lineContainers = getLineContainers(container);
   log("lineContainers found", lineContainers.length, lineContainers);
+  if (holdReplayedLines(lineContainers)) return;
   if (lineContainers.length === 0) {
     if (!isInteractionLocked()) removeAllOverlays();
     return;
@@ -242,6 +216,10 @@ function buildOnboarding() {
   });
   card.appendChild(button);
 
+  for (const type of ONBOARDING_BLOCKED_EVENTS) {
+    backdrop.addEventListener(type, (e) => e.stopPropagation());
+  }
+
   backdrop.appendChild(card);
   return backdrop;
 }
@@ -250,7 +228,7 @@ async function showOnboardingIfFirstRun() {
   if (document.getElementById("nse-onboard")) return;
   if (await nseGetOnboarded()) return;
   if (document.getElementById("nse-onboard")) return;
-  document.body.appendChild(buildOnboarding());
+  getAppendTarget().appendChild(buildOnboarding());
 }
 
 function syncSubtitleContainer() {
@@ -277,7 +255,7 @@ function syncSubtitleContainer() {
 
 function init() {
   log("init() called");
-  const existing = findSubtitleContainer();
+  const existing = findCanonicalContainer();
   if (existing) watchContainer(existing);
 
   if (!containerWatchdog) {
@@ -302,6 +280,7 @@ function onLayoutTick() {
   syncActivePlayer();
   checkOverlayLayout();
   updateNativeCaptions();
+  clipCoveredOverlays();
 }
 
 function isCurrentPlatformEnabled() {
@@ -348,19 +327,25 @@ function applyEnabledState() {
   else stopExtension();
 }
 
+function isKeyboardFocusedSlider(target) {
+  if (!(target instanceof HTMLElement) || target.getAttribute("role") !== "slider") return false;
+  return !lastPointerTarget || !target.contains(lastPointerTarget);
+}
+
 function isEditableTarget(target) {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
 function onGlobalKeydown(e) {
+  if (e.key === "Tab") lastPointerTarget = null;
   if (e.key !== "ArrowLeft") return;
   if (!nseStarted) return;
   log("onGlobalKeydown: ArrowLeft detected", "repeat", e.repeat, "target", e.target);
   if (!settings.jumpToPreviousSubtitleOnBack) return;
   if (e.repeat) return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  if (isEditableTarget(e.target)) return;
+  if (isEditableTarget(e.target) || isKeyboardFocusedSlider(e.target)) return;
   if (!getVideo()) return;
   if (!hasBackTarget()) return;
 
@@ -394,11 +379,22 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 document.addEventListener("keydown", onGlobalKeydown, { capture: true });
 
+document.addEventListener("pointerdown", (e) => { lastPointerTarget = e.target; }, { capture: true });
+document.addEventListener("mousemove", onPointerMove, { capture: true, passive: true });
+document.addEventListener("mousemove", scheduleCoveredClip, { capture: true, passive: true });
+document.addEventListener("pointerdown", onPressStart, { capture: true });
+for (const type of ["pointerup", "mouseup", "click"]) {
+  document.addEventListener(type, onPressEnd, { capture: true });
+}
+
 window.addEventListener("resize", repositionAllOverlays);
+
+window.addEventListener("scroll", clipCoveredOverlays, { passive: true });
 
 document.addEventListener("fullscreenchange", () => {
   log("fullscreenchange", document.fullscreenElement);
-  maxControlsHeight = 0;
+  const onboarding = document.getElementById("nse-onboard");
+  if (onboarding) reparentToCurrentTarget(onboarding);
   for (const line of activeLines) reparentToCurrentTarget(line.overlay);
   removePopup();
   repositionAllOverlays();
@@ -407,6 +403,9 @@ document.addEventListener("fullscreenchange", () => {
 window.addEventListener("yt-navigate-finish", () => {
   log("yt-navigate-finish", location.href);
   if (!nseStarted) return;
+  removePopupElement();
+  cancelSelection();
+  releaseInteractionWhenIdle();
   removeAllOverlays();
   resetCueHistory();
   syncSubtitleContainer();

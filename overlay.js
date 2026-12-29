@@ -28,7 +28,7 @@ function onVideoPause(e) {
     clearPauseSchedule();
   } else if (isPauseScheduled()) {
     setTimeout(() => {
-      if (video?.paused) clearPauseSchedule();
+      if (video?.paused && !video.seeking) clearPauseSchedule();
     }, PAUSE_CONFIRM_USER_MS);
   } else {
     clearPauseSchedule();
@@ -38,6 +38,7 @@ function onVideoPause(e) {
 
 function onVideoPlay(e) {
   const video = e.target;
+  releaseHeldReplay();
   if (extensionPaused) {
     setTimeout(() => {
       if (!video.paused) extensionPaused = false;
@@ -68,6 +69,10 @@ function findStyleSource(lineEl) {
   const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT);
   const textNode = walker.nextNode();
   return textNode?.parentElement ?? lineEl;
+}
+
+function isVerticalLine(lineEl) {
+  return getComputedStyle(findStyleSource(lineEl)).writingMode !== "horizontal-tb";
 }
 
 function getLineText(lineEl) {
@@ -116,16 +121,21 @@ function findControlsElement() {
   return null;
 }
 
+function measureControls(frame) {
+  const height = findControlsElement()?.getBoundingClientRect().height ?? 0;
+  if (height <= 0 || height > frame.height * MAX_CONTROLS_RESERVED_RATIO) return;
+  maxControlsHeight = Math.max(maxControlsHeight, height);
+  lastControlsHeight = maxControlsHeight;
+}
+
 function getControlsReservedHeight(frame) {
   const maxReserved = frame.height * MAX_CONTROLS_RESERVED_RATIO;
-  const el = findControlsElement();
-  if (el) {
-    const height = el.getBoundingClientRect().height;
-    if (height > 0 && height <= maxReserved) maxControlsHeight = Math.max(maxControlsHeight, height);
-  }
+  measureControls(frame);
   let reserved = FALLBACK_CONTROLS_HEIGHT;
   if (maxControlsHeight > 0) {
     reserved = maxControlsHeight;
+  } else if (lastControlsHeight > 0) {
+    reserved = lastControlsHeight;
   } else if (PLATFORM.controlsReservedHeightRatio) {
     reserved = Math.max(FALLBACK_CONTROLS_HEIGHT, frame.height * PLATFORM.controlsReservedHeightRatio);
   }
@@ -198,7 +208,7 @@ function getLayoutFrame() {
 }
 
 function isOverlayPinned() {
-  if (!PLATFORM.pinOnlyWhenRevealed) return true;
+  if (!PLATFORM.pinOnlyWhenRevealed || !settings.subtitleBlurEnabled || replayHeld) return true;
   return activeLines.some((line) => line.overlay.classList.contains("revealed"));
 }
 
@@ -213,7 +223,9 @@ function getNativeSignature(lineEl, measured, pinned) {
 function hasNativeGeometryChanged() {
   const pinned = isOverlayPinned();
   for (const line of activeLines) {
-    if (line.overlay.classList.contains("nse-unplaced") || !line.lineEl.isConnected) continue;
+    if (line.overlay.classList.contains("nse-unplaced")) continue;
+    if (line.placedPinned !== pinned) return true;
+    if (replayHeld || !line.lineEl.isConnected) continue;
     const measured = measureNativeLine(line.lineEl);
     if (measured && getNativeSignature(line.lineEl, measured, pinned) !== line.nativeSignature) return true;
   }
@@ -231,7 +243,7 @@ function isLayoutFrozen() {
 }
 
 function applyOverlayFont(overlay, lineEl, maxWidth) {
-  copyComputedStyles(overlay, findStyleSource(lineEl));
+  if (lineEl.isConnected) copyComputedStyles(overlay, findStyleSource(lineEl));
   const width = overlay.offsetWidth;
   if (width === 0 || width <= maxWidth) return width;
   const fontSize = parseFloat(overlay.style.getPropertyValue("font-size"));
@@ -267,6 +279,25 @@ function getBottomGroupStart(entries, bandTop) {
   return start;
 }
 
+function getLayoutEntry(line, frame, pinned) {
+  const measured = !replayHeld && line.lineEl.isConnected ? measureNativeLine(line.lineEl) : null;
+  if (measured) {
+    const rect = toDocumentRect(measured.rect);
+    line.lastNative = { rect, frame, align: measured.align };
+    return { line, rect, align: measured.align, signature: getNativeSignature(line.lineEl, measured, pinned) };
+  }
+  if (!line.lastNative) return null;
+  const { rect, frame: oldFrame, align } = line.lastNative;
+  const scaleX = frame.width / oldFrame.width;
+  const scaleY = frame.height / oldFrame.height;
+  const left = frame.left + (rect.left - oldFrame.left) * scaleX;
+  const right = frame.left + (rect.right - oldFrame.left) * scaleX;
+  const top = frame.top + (rect.top - oldFrame.top) * scaleY;
+  const bottom = frame.top + (rect.bottom - oldFrame.top) * scaleY;
+  const scaled = { top, left, right, bottom, width: right - left, height: bottom - top };
+  return { line, rect: scaled, align, signature: line.nativeSignature };
+}
+
 function layoutOverlays() {
   if (activeLines.length === 0) {
     layoutPending = false;
@@ -278,26 +309,25 @@ function layoutOverlays() {
     return;
   }
   const key = getLayoutKey(frame);
-  if (key !== lastLayoutKey) {
-    lastLayoutKey = key;
+  const keyChanged = key !== lastLayoutKey;
+  if (keyChanged) {
     maxControlsHeight = 0;
     layoutSettleUntil = performance.now() + LAYOUT_SETTLE_MS;
+    if (lastLayoutKey !== "") frameMovedUntil = layoutSettleUntil;
+    lastLayoutKey = key;
   }
 
-  const frozen = isLayoutFrozen();
+  const allUnplaced = activeLines.every((line) => line.overlay.classList.contains("nse-unplaced"));
+  if (keyChanged || allUnplaced) reservedControlsHeight = getControlsReservedHeight(frame);
+
+  const followsFrame = performance.now() < frameMovedUntil;
+  const frozen = !followsFrame && isLayoutFrozen();
   const pinned = isOverlayPinned();
   const entries = [];
   for (const line of activeLines) {
     if (frozen && !line.overlay.classList.contains("nse-unplaced")) continue;
-    if (!line.lineEl.isConnected) continue;
-    const measured = measureNativeLine(line.lineEl);
-    if (!measured) continue;
-    entries.push({
-      line,
-      rect: toDocumentRect(measured.rect),
-      align: measured.align,
-      signature: getNativeSignature(line.lineEl, measured, pinned)
-    });
+    const entry = getLayoutEntry(line, frame, pinned);
+    if (entry) entries.push(entry);
   }
   layoutPending = frozen || entries.length < activeLines.length;
   if (entries.length === 0) return;
@@ -311,7 +341,7 @@ function layoutOverlays() {
   }
 
   const nativeBottom = Math.max(...entries.map((entry) => entry.rect.bottom));
-  const pinnedBottom = frame.bottom - getControlsReservedHeight(frame);
+  const pinnedBottom = frame.bottom - reservedControlsHeight;
   const bandTop = frame.top + frame.height * BOTTOM_BAND_RATIO;
   const inBottomBand = nativeBottom >= bandTop;
   const bottomGroupStart = getBottomGroupStart(entries, bandTop);
@@ -348,8 +378,71 @@ function layoutOverlays() {
     overlay.style.transform = "translateY(-100%)";
     overlay.classList.remove("nse-unplaced");
     entry.line.nativeSignature = entry.signature;
+    entry.line.placedPinned = pinned;
     syncNativeVisibility(entry.line);
   }
+  clipCoveredOverlays();
+  if (followsFrame) repositionOpenPopup();
+}
+
+function getCoveringRects() {
+  const root = document.fullscreenElement ?? document;
+  return Array.from(root.querySelectorAll(PLATFORM.coveringSelectors.join(",")))
+    .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+    .map((el) => el.getBoundingClientRect())
+    .filter((rect) => rect.width > 0 && rect.height > 0);
+}
+
+function subtractRect(rect, other) {
+  if (!rectsOverlap(rect, other)) return [rect];
+  const top = Math.max(rect.top, other.top);
+  const bottom = Math.min(rect.bottom, other.bottom);
+  return [
+    { ...rect, bottom: top },
+    { ...rect, top: bottom },
+    { left: rect.left, right: other.left, top, bottom },
+    { left: other.right, right: rect.right, top, bottom }
+  ].filter((piece) => piece.right > piece.left && piece.bottom > piece.top);
+}
+
+function rectsOverlap(a, b) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+function getUncoveredClipPath(rect, coveringRects) {
+  const holes = [];
+  for (const { left, top, right, bottom } of coveringRects.filter((cover) => rectsOverlap(cover, rect))) {
+    const pieces = holes.reduce((rest, hole) => rest.flatMap((piece) => subtractRect(piece, hole)), [
+      { left, top, right, bottom }
+    ]);
+    holes.push(...pieces);
+  }
+  if (holes.length === 0) return "";
+  const box = (left, top, right, bottom) => `M${left} ${top}H${right}V${bottom}H${left}Z`;
+  const spread = CLIP_SPREAD_PX;
+  const outer = box(-spread, -spread, rect.width + spread, rect.height + spread);
+  const inner = holes.map((cover) =>
+    box(cover.left - rect.left, cover.top - rect.top, cover.right - rect.left, cover.bottom - rect.top)
+  );
+  return `path(evenodd, "${outer}${inner.join("")}")`;
+}
+
+function clipCoveredOverlays() {
+  if (!PLATFORM.coveringSelectors) return;
+  const coveringRects = getCoveringRects();
+  const elements = activeLines.map((line) => line.overlay);
+  if (backButton) elements.push(backButton);
+  for (const el of elements) {
+    el.style.clipPath = getUncoveredClipPath(el.getBoundingClientRect(), coveringRects);
+  }
+}
+
+function scheduleCoveredClip() {
+  if (coveredClipFrame !== null || activeLines.length === 0) return;
+  coveredClipFrame = requestAnimationFrame(() => {
+    coveredClipFrame = null;
+    clipCoveredOverlays();
+  });
 }
 
 function repositionAllOverlays() {
@@ -359,28 +452,89 @@ function repositionAllOverlays() {
 }
 
 function checkOverlayLayout() {
+  const frame = getLayoutFrame();
   if (activeLines.length === 0) {
+    if (frame) measureControls(frame);
     hideBackButton();
     return;
   }
-  const frame = getLayoutFrame();
   const keyChanged = !!frame && getLayoutKey(frame) !== lastLayoutKey;
   const settling = performance.now() < layoutSettleUntil;
   if (keyChanged || layoutPending || settling || hasNativeGeometryChanged()) layoutOverlays();
   updateBackButton();
 }
 
+function getUnquotedParts(parts) {
+  const unquoted = [...parts];
+  let openIndex = -1;
+  parts.forEach((part, i) => {
+    const isWord = LETTER_REGEX.test(part);
+    const isQuote = !isWord && LEADING_QUOTES_REGEX.test(part);
+    const opensQuote = LEADING_QUOTES_REGEX.test(part) || (isWord && /‘$/.test(parts[i - 1] ?? ""));
+    if (opensQuote && (isWord || openIndex === -1)) {
+      openIndex = i;
+      if (isQuote) return;
+    }
+    if (openIndex === -1 || !TRAILING_QUOTES_REGEX.test(part)) return;
+    unquoted[openIndex] = unquoted[openIndex].replace(LEADING_QUOTES_REGEX, "");
+    unquoted[i] = unquoted[i].replace(TRAILING_QUOTES_REGEX, "");
+    openIndex = -1;
+  });
+  return unquoted;
+}
+
 function buildTokens(text) {
   const parts = text.match(TOKEN_REGEX) ?? [];
-  return parts.map((part) => {
+  const unquoted = getUnquotedParts(parts);
+  return parts.map((part, i) => {
     if (!LETTER_REGEX.test(part)) return document.createTextNode(part);
 
     const span = document.createElement("span");
     span.className = "nse-word";
-    span.dataset.word = part;
+    span.dataset.word = unquoted[i];
     span.textContent = part;
     return span;
   });
+}
+
+function updateOverlayText(overlay, text) {
+  const tokens = buildTokens(text);
+  const nodes = [...overlay.childNodes];
+  let kept = 0;
+  while (kept < tokens.length && nodes[kept]?.textContent === tokens[kept].textContent) {
+    if (tokens[kept] instanceof Element) nodes[kept].dataset.word = tokens[kept].dataset.word;
+    kept++;
+  }
+  for (const node of nodes.slice(kept)) node.remove();
+  overlay.append(...tokens.slice(kept));
+}
+
+function isRevealedByPause() {
+  return settings.autoRemoveBlurOnPause && !!getVideo()?.paused;
+}
+
+function pauseForHover() {
+  stillHoverOrigin = null;
+  if (settings.autoPauseOnHover) pauseForInteraction();
+}
+
+function onSubtitlePointerEnter(e) {
+  stillHoverOrigin = null;
+  if (lastPointer && (lastPointer.x !== e.clientX || lastPointer.y !== e.clientY)) {
+    pauseForHover();
+    return;
+  }
+  stillHoverOrigin = { x: e.clientX, y: e.clientY };
+}
+
+function onPointerMove(e) {
+  const isFirstMove = !lastPointer;
+  lastPointer = { x: e.clientX, y: e.clientY };
+  if (!stillHoverOrigin) return;
+  const distance = Math.hypot(e.clientX - stillHoverOrigin.x, e.clientY - stillHoverOrigin.y);
+  if (isFirstMove && isSubtitleHoverTarget(e.target)) pauseForHover();
+  else if (!isInsideOverlay(e.target)) stillHoverOrigin = null;
+  else if (distance >= HOVER_MOVE_MIN_PX) pauseForHover();
 }
 
 function createOverlay(lineEl) {
@@ -389,11 +543,11 @@ function createOverlay(lineEl) {
   overlay.className = "nse-overlay nse-unplaced";
   copyComputedStyles(overlay, findStyleSource(lineEl));
 
-  overlay.addEventListener("mouseenter", () => {
+  overlay.addEventListener("mouseenter", (e) => {
     overlay.dataset.hovered = "true";
     overlay.classList.add("revealed");
     syncBackButtonReveal();
-    if (settings.autoPauseOnHover) pauseForInteraction();
+    onSubtitlePointerEnter(e);
   });
 
   overlay.addEventListener("mouseleave", (e) => {
@@ -403,8 +557,11 @@ function createOverlay(lineEl) {
 
   overlay.addEventListener("mousedown", onWordMouseDown);
   overlay.addEventListener("click", onWordClick);
+  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick"]) {
+    overlay.addEventListener(type, stopOverlayPress);
+  }
 
-  if (isPopupOpen() || isBackButtonHovered() || getVideo()?.paused) overlay.classList.add("revealed");
+  if (isPopupOpen() || isBackButtonHovered() || isRevealedByPause()) overlay.classList.add("revealed");
 
   getAppendTarget().appendChild(overlay);
   return overlay;
@@ -416,7 +573,9 @@ function removeOverlay(overlay) {
 }
 
 function reconcileLines(lineContainers) {
-  const incoming = lineContainers.map((lineEl) => ({ lineEl, text: getLineText(lineEl) }));
+  const incoming = lineContainers
+    .map((lineEl) => ({ lineEl, text: getLineText(lineEl) }))
+    .filter(({ text }) => !PLATFORM.rewritesCaptionLines || text.trim());
   const usedOldIndexes = new Set();
   const newActiveLines = [];
   const startedLines = [];
@@ -428,7 +587,7 @@ function reconcileLines(lineContainers) {
 
   for (const { lineEl, text } of incoming) {
     let matchIndex = activeLines.findIndex(
-      (line, idx) => !usedOldIndexes.has(idx) && line.lineEl === lineEl
+      (line, idx) => !usedOldIndexes.has(idx) && line.lineEl === lineEl && isSameCaptionLine(line, text)
     );
     if (matchIndex === -1) {
       matchIndex = activeLines.findIndex(
@@ -442,7 +601,7 @@ function reconcileLines(lineContainers) {
       line.lineEl = lineEl;
       line.goneTime = null;
       if (line.lastText !== text) {
-        line.overlay.replaceChildren(...buildTokens(text));
+        updateOverlayText(line.overlay, text);
         line.lastText = text;
         textChanged = true;
         if (PLATFORM.cueBoundaryOnTextChange) {
@@ -456,7 +615,7 @@ function reconcileLines(lineContainers) {
       log("reconcileLines: new/changed text", JSON.stringify(text));
       hasNewCue = true;
       const overlay = createOverlay(lineEl);
-      overlay.replaceChildren(...buildTokens(text));
+      updateOverlayText(overlay, text);
       const line = { lineEl, overlay, lastText: text, cue: null, goneTime: null };
       newActiveLines.push(line);
       startedLines.push(line);
@@ -466,6 +625,7 @@ function reconcileLines(lineContainers) {
   for (let i = 0; i < activeLines.length; i++) {
     if (!usedOldIndexes.has(i)) {
       removeOverlay(activeLines[i].overlay);
+      activeLines[i].lineEl.style.visibility = "";
       endedLines.push(activeLines[i]);
       hasRemovedCue = true;
     }
@@ -529,10 +689,10 @@ function createBackButton() {
     stopPlayerEvent(e);
     jumpToPreviousCue();
   });
-  button.addEventListener("mouseenter", () => {
+  button.addEventListener("mouseenter", (e) => {
     button.dataset.hovered = "true";
     revealAllOverlays();
-    if (settings.autoPauseOnHover) pauseForInteraction();
+    onSubtitlePointerEnter(e);
   });
   button.addEventListener("mouseleave", (e) => {
     delete button.dataset.hovered;
@@ -554,7 +714,7 @@ function endSubtitleHover(e) {
   if (isSubtitleHoverTarget(e.relatedTarget)) return;
   if (isInteractionLocked()) return;
   releaseInteraction();
-  if (!getVideo()?.paused) blurUnheldOverlays();
+  if (!isRevealedByPause()) blurUnheldOverlays();
   syncBackButtonReveal();
 }
 

@@ -36,11 +36,20 @@ const PLAYER_SCRIPT = `
       this.render([]);
     },
     captionDelay: 0,
+    redrawDelay: 0,
+    rewriteLines: false,
     playCues(cues) {
       let shown = "";
+      let redrawFrom = 0;
+      this.video().addEventListener("seeking", () => {
+        if (this.redrawDelay === 0) return;
+        redrawFrom = this.video().currentTime + this.redrawDelay;
+        shown = "";
+        this.clear();
+      });
       const update = () => {
         const time = this.video().currentTime - this.captionDelay;
-        const lines = cues.filter((cue) => time >= cue.start && time < cue.end).map((cue) => cue.text);
+        const lines = cues.filter((cue) => time >= redrawFrom && time >= cue.start && time < cue.end).map((cue) => cue.text);
         if (lines.join("|") !== shown) {
           shown = lines.join("|");
           this.render(lines);
@@ -79,11 +88,18 @@ const PLATFORM_PAGES = {
       document.getElementById("movie_player").getOption = () => ({ languageCode: "en" });
       fake.render = (lines) => {
         const root = fake.video().closest(".player").querySelector("#ytp-caption-window-container");
-        root.replaceChildren();
+        const reused = fake.rewriteLines && lines.length > 0 ? root.querySelector(".caption-window") : null;
+        if (!reused) root.replaceChildren();
         if (lines.length === 0) return;
-        const win = document.createElement("div");
+        const win = reused ?? document.createElement("div");
         win.className = "caption-window captions";
-        for (const text of lines) {
+        while (win.children.length > lines.length) win.lastElementChild.remove();
+        for (const [i, text] of lines.entries()) {
+          const oldSegment = win.children[i]?.querySelector(".ytp-caption-segment");
+          if (oldSegment) {
+            if (oldSegment.textContent !== text) oldSegment.textContent = text;
+            continue;
+          }
           const row = document.createElement("div");
           const line = document.createElement("span");
           line.className = "caption-visual-line";
@@ -94,7 +110,7 @@ const PLATFORM_PAGES = {
           row.append(line);
           win.append(row);
         }
-        root.append(win);
+        if (!reused) root.append(win);
       };
       fake.setCaptions = (on) => document.querySelector(".ytp-subtitles-button").setAttribute("aria-pressed", String(on));
       `

@@ -5,6 +5,81 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.24]
+
+### Fixed
+- Prime Video: with blur on, a line kept on screen at the end of a replay moves above the controls, instead of covering the progress bar and the buttons.
+- A line kept on screen at the end of a replay follows the player when it changes size.
+
+## [1.6.23]
+
+### Fixed
+- YouTube: when a caption follows another without a gap, as in many videos and in live streams, Left Arrow and the previous-subtitle button restart the caption on screen instead of going back several captions, and the replay pauses at its end. YouTube writes each new caption over the previous one, which was mistaken for the same caption growing.
+
+## [1.6.22]
+
+### Fixed
+- Netflix: replaying a short line with Left Arrow now pauses when the next line appears if Netflix does not draw the replayed one again, instead of playing on.
+
+## [1.6.21]
+
+### Fixed
+- Subtitles no longer cover the preview shown while hovering the progress bar on Netflix, Prime Video and YouTube. The part under the image and its time label is hidden, and follows the preview as it moves.
+
+## [1.6.20]
+
+### Fixed
+- Seeking right after Left Arrow, for example with Right Arrow, no longer pauses the video by itself.
+- Long lines, and lines replayed at a slow speed, are no longer cut after 15 seconds.
+- Netflix and Prime Video: when a replayed line ends, it stays on screen while the video is paused instead of leaving an empty picture.
+- Prime Video: Left Arrow on a paused video plays the line again instead of leaving the video paused.
+- Netflix: if the player cannot be controlled, the video is no longer moved directly, which Netflix can answer with a playback error. The next Left Arrow press goes to the player's own rewind.
+- After an extension update, tabs left open show a message asking to reload the page instead of "Translation unavailable".
+- Left Arrow reaches a slider, such as the volume, when it was focused from the keyboard.
+- Netflix: two identical lines in a row are separate subtitles when the screen is empty between them.
+- A replayed line no longer pauses at its start, at random, when the player still draws the previous subtitle for a moment after the jump.
+
+## [1.6.19]
+
+### Fixed
+- Netflix: subtitles are no longer drawn over the player's own panels (next episode, episode list, audio and subtitles, speed). The covered part is hidden while the panel is open.
+
+## [1.6.18]
+
+### Fixed
+- A pointer resting where subtitles appear no longer pauses the video at every new line, and no longer stops a replay as soon as it starts. The video pauses only when the pointer really moves onto a subtitle.
+- YouTube: clicking a word while an automatic caption is still growing opens the popup.
+- YouTube: the popup closes when another page opens, and no longer leaves the video paused.
+- In fullscreen, clicks, double clicks and drags that start on a subtitle no longer reach the player.
+- With "Remove blur when paused" off, subtitles shown or left with the pointer while the video is paused stay blurred.
+
+## [1.6.17]
+
+### Changed
+- Prime Video: with blur off, subtitles keep a fixed position above the controls instead of moving when the controls appear or hide. Blurred subtitles still follow the player's own caption until they are revealed.
+
+### Fixed
+- Netflix: the title and buttons over a trailer on a browse page are no longer hidden and turned into clickable subtitles.
+- Netflix: the subtitle on screen no longer jumps when the player controls first appear, and the controls height is remembered after a resize.
+- Subtitles and the open translation popup follow the player when it changes size or enters another layout, instead of staying where they were until the popup is closed.
+- YouTube: subtitles no longer cover the page header while scrolling.
+- YouTube: the "click the gear for settings" captions hint is readable again.
+- The first-run screen is visible when the player is already in fullscreen, and its clicks and keys no longer reach the player.
+
+## [1.6.16]
+
+### Fixed
+- A long translation popup no longer runs past the end of a small window: it is never taller than the window and its content scrolls.
+- The pronunciation no longer plays after the popup is closed, and it stops when the popup closes while it is playing.
+- Clicking a word inside single quotes looks up and pronounces the word without the quotes. Apostrophes that belong to a word, such as `goin'` or `po'`, are kept.
+- Right-to-left subtitles, such as Arabic, keep the direction of the player's own subtitles, so dashes and punctuation stay on the correct side.
+- Vertical subtitles, such as Japanese ones, are left as the player draws them instead of being redrawn horizontally as one clickable block.
+
+## [1.6.12]
+
+### Fixed
+- Netflix: a line restarted with Left Arrow or the previous-subtitle button now always pauses at its end. When Netflix drew the subtitle again more than about 0.45 seconds after the jump, the video played on into the next lines and the line was stored twice.
+
 ## [1.6.11]
 
 ### Fixed

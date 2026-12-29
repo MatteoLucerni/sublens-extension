@@ -210,9 +210,32 @@ function onWordCtrlClick(span) {
   selectionTimer = setTimeout(() => finalizeSelection(anchorRect), SELECTION_DEBOUNCE_MS);
 }
 
+function isInsideOverlay(target) {
+  return target instanceof Element && !!target.closest(".nse-overlay");
+}
+
+function stopOverlayPress(e) {
+  if ((e.type === "pointerup" || e.type === "mouseup") && !overlayPress) return;
+  e.stopPropagation();
+}
+
+function onPressStart(e) {
+  overlayPress = isInsideOverlay(e.target);
+}
+
+function onPressEnd(e) {
+  if (!overlayPress) return;
+  if (!isInsideOverlay(e.target)) stopPlayerEvent(e);
+  if (e.type === "mouseup") {
+    setTimeout(() => {
+      overlayPress = false;
+    }, 0);
+  }
+}
+
 function stopDragTracking() {
   document.removeEventListener("mousemove", onWordDragMove);
-  document.removeEventListener("mouseup", onWordDragEnd);
+  document.removeEventListener("mouseup", onWordDragEnd, { capture: true });
   document.removeEventListener("keydown", onDragEscape);
 }
 
@@ -233,7 +256,7 @@ function onWordMouseDown(e) {
   pauseForInteraction();
 
   document.addEventListener("mousemove", onWordDragMove);
-  document.addEventListener("mouseup", onWordDragEnd);
+  document.addEventListener("mouseup", onWordDragEnd, { capture: true });
   document.addEventListener("keydown", onDragEscape);
 }
 
@@ -355,7 +378,7 @@ function renderPopupResult(popup, result) {
   if (!result || result.error) {
     const error = document.createElement("div");
     error.className = "nse-error";
-    error.textContent = "Translation unavailable";
+    error.textContent = isExtensionContextValid() ? "Translation unavailable" : "Sublens was updated. Reload the page.";
     popup.appendChild(error);
     return;
   }
@@ -401,14 +424,18 @@ function isPronounceableLang(lang) {
   return typeof lang === "string" && lang && lang !== "auto";
 }
 
+function stopPronunciation() {
+  ttsRequestId++;
+  if (!currentTtsAudio) return;
+  currentTtsAudio.pause();
+  currentTtsAudio = null;
+}
+
 async function playPronunciation(text, lang) {
   if (!isPronounceableLang(lang) || typeof text !== "string" || !text.trim()) return;
 
-  const requestId = ++ttsRequestId;
-  if (currentTtsAudio) {
-    currentTtsAudio.pause();
-    currentTtsAudio = null;
-  }
+  stopPronunciation();
+  const requestId = ttsRequestId;
 
   let result;
   try {
@@ -564,11 +591,18 @@ function positionPopup(popup, anchorViewportRect) {
   popup.style.left = `${left}px`;
 }
 
+function repositionOpenPopup() {
+  const popup = document.getElementById("nse-popup");
+  const anchor = document.querySelector(".nse-word.selected")?.closest(".nse-overlay");
+  if (popup && anchor) positionPopup(popup, anchor.getBoundingClientRect());
+}
+
 function removePopupElement() {
   const popup = document.getElementById("nse-popup");
   if (!popup) return false;
 
   popup.remove();
+  stopPronunciation();
   document.removeEventListener("click", onOutsideClick, { capture: true });
   document.removeEventListener("keydown", onEscape);
   return true;
@@ -579,7 +613,7 @@ function removePopup() {
 
   cancelSelection();
   releaseInteraction();
-  if (!getVideo()?.paused) blurUnheldOverlays();
+  if (!isRevealedByPause()) blurUnheldOverlays();
 }
 
 function onOutsideClick(e) {

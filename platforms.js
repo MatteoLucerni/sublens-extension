@@ -28,7 +28,16 @@ const NSE_PLATFORMS = {
     lineContainerSelector: '[class*="timedtext-text-container"]',
     cueRootSelector: '[class*="timedtext-text-container"]',
     usesBackgroundSeek: true,
+    coveringSelectors: [
+      '[data-uia="watch-video-episode-preview"]',
+      '[data-uia="selector-episode"]',
+      '[data-uia="selector-audio-subtitle"]',
+      '[data-uia="watch-video-speed-controls"]',
+      '[data-uia="trick-play"]',
+      '[data-uia="trick-play+time"]'
+    ],
     processDebounceMs: 0,
+    pauseBeforeCueSec: 0.2,
     areCaptionsEnabled: () => {
       const root = document.documentElement;
       root.removeAttribute("data-nse-captions");
@@ -49,15 +58,16 @@ const NSE_PLATFORMS = {
     repositionOnlyOnChange: true,
     snapToBottomBand: true,
     controlsGapRatio: 0.03,
+    coveringSelectors: ["#masthead-container", ".ytp-tooltip-bg", ".ytp-tooltip-progress-bar-pill"],
     playerFrameSelector: "#movie_player, .html5-video-player",
     selectVideo: selectLargestVideo,
     usesImageSubtitleGuard: false,
     allowContainerTextFallback: false,
-    allowStructuralFallback: false,
     isIgnoredLine: (lineEl) => !!lineEl.closest(".caption-window")?.querySelector("svg, img"),
     processDebounceMs: 180,
     pauseBeforeCueSec: 0.2,
     rewindToCueEnd: true,
+    rewritesCaptionLines: true,
     processMaxWaitMs: 250,
     areCaptionsEnabled: () => {
       const button = document.querySelector("#movie_player .ytp-subtitles-button");
@@ -80,10 +90,10 @@ const NSE_PLATFORMS = {
     usesBackgroundSeek: false,
     usesImageSubtitleGuard: false,
     allowContainerTextFallback: false,
-    allowStructuralFallback: false,
     repositionOnlyOnChange: true,
     cueBoundaryOnTextChange: true,
     controlsReservedHeightRatio: 0.21,
+    coveringSelectors: [".atvwebplayersdk-trickplay-image", ".atvwebplayersdk-trickplay-time"],
     snapToBottomBand: true,
     pinOnlyWhenRevealed: true,
     pauseBeforeCueSec: 0.2,

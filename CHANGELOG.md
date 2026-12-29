@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.4]
+
+### Fixed
+- Left Arrow no longer jumps to a subtitle while the cursor is in an editable field such as the YouTube comment box, or while a dropdown is focused.
+- Left Arrow combined with Alt, Ctrl, Cmd or Shift is no longer intercepted, so browser shortcuts such as Alt+Left (page back) work while a subtitle can be replayed.
+
 ## [1.6.3]
 
 ### Added

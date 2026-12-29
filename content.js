@@ -87,6 +87,7 @@ function getLineContainers(container) {
 }
 
 function logDomSnapshot(container) {
+  if (!DEBUG) return;
   log("container.outerHTML", container.outerHTML);
   log("container.textContent", JSON.stringify(container.textContent));
 }
@@ -322,16 +323,19 @@ function applyEnabledState() {
   else stopExtension();
 }
 
+function isEditableTarget(target) {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+}
+
 function onGlobalKeydown(e) {
   if (e.key !== "ArrowLeft") return;
   if (!nseStarted) return;
   log("onGlobalKeydown: ArrowLeft detected", "repeat", e.repeat, "target", e.target);
   if (!settings.jumpToPreviousSubtitleOnBack) return;
   if (e.repeat) return;
-  if (e.target instanceof HTMLElement) {
-    const tag = e.target.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA") return;
-  }
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (isEditableTarget(e.target)) return;
   if (!getVideo()) return;
   if (!hasBackTarget()) return;
 

@@ -44,7 +44,7 @@ Hovering a subtitle pauses the video so you have time to read or look up a word,
 
 ### Replay the Previous Subtitle
 
-Press the **Left Arrow** key while a subtitle is on screen to restart that line from its beginning; press it again to step back to the previous line, and keep pressing to go further back. The replayed line pauses at its end, and the key replaces the player's default rewind. The same action is available from a small, low-profile button on the left of the subtitle (Netflix, YouTube and Prime Video), shown whenever a replay is possible, blurred and revealed together with the subtitles, treated as part of the subtitle on hover (it reveals the subtitle and auto-pauses like hovering the text does), and toggleable from the popup. Stepping back only happens when the previous subtitle disappeared less than 30 seconds of playback ago; otherwise (subtitles off, nothing played yet, after a manual seek, or after switching video/episode) the key falls back to the player's native rewind, so it never sends you to a stale subtitle. On YouTube, Netflix and Prime Video the extension also reads the player's captions state directly, so the jump is disabled as soon as captions are turned off. If you manually pause during the replay, the scheduled auto-pause at the end of the line is cancelled.
+Press the **Left Arrow** key while a subtitle is on screen to restart that line from its beginning; press it again to step back to the previous line, and keep pressing to go further back. The replayed line pauses at its end, and the key replaces the player's default rewind. The same action is available from a small, low-profile button on the left of the subtitle (Netflix, YouTube and Prime Video), shown whenever a replay is possible, blurred and revealed together with the subtitles, treated as part of the subtitle on hover (it reveals the subtitle and auto-pauses like hovering the text does), and toggleable from the popup. Stepping back only happens when the previous subtitle disappeared less than 30 seconds of playback ago; otherwise (subtitles off, nothing played yet, after a manual seek, or after switching video/episode) the key falls back to the player's native rewind, so it never sends you to a stale subtitle. The key is left alone while you type in a text field (such as the YouTube comment box) and when combined with Alt, Ctrl, Cmd or Shift, so shortcuts like Alt+Left keep working. On YouTube, Netflix and Prime Video the extension also reads the player's captions state directly, so the jump is disabled as soon as captions are turned off. If you manually pause during the replay, the scheduled auto-pause at the end of the line is cancelled.
 
 ### Stable Overlay Positioning
 
@@ -76,7 +76,7 @@ The first time you open a supported site (Netflix, YouTube or Prime Video) after
 
 ### Privacy by Design
 
-No account, no sign-in, no analytics, no tracking. The only data sent anywhere is the word or phrase you actively select, sent to Google Translate solely to return its translation and pronunciation. See the [Privacy Policy](https://getsublens.com/privacy.html) for details.
+No account, no sign-in, no analytics, no tracking. The only data sent anywhere is the word or phrase you actively select, sent to Google Translate solely to return its translation and pronunciation. Recent results are cached on your device until the browser closes, so repeated lookups send nothing. See the [Privacy Policy](https://getsublens.com/privacy.html) for details.
 
 ---
 
@@ -177,7 +177,7 @@ All logging is gated behind a single flag defined in `env.js` (`self.DEV_MODE`),
 ## Permissions
 
 - `scripting`: used to inject a script into the page's main world to call the internal player API (Netflix seek and source-language detection, YouTube source-language detection).
-- `storage`: used by `chrome.storage.sync` to persist the settings.
+- `storage`: used by `chrome.storage.sync` to persist the settings and by `chrome.storage.session` to cache recent translations until the browser closes.
 - Content scripts run on `netflix.com`, `youtube.com` and `primevideo.com` (declared under `content_scripts.matches`; Prime Video needs no host permission because the background never injects into it).
 - `host_permissions` for `netflix.com` and `youtube.com` (MAIN-world player API access), `translate.googleapis.com` (background fetches for translation/dictionary data), and `translate.google.com` (background fetches for text-to-speech audio).
 

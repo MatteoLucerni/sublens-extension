@@ -341,3 +341,89 @@ for (const [name, nextStart, pauses] of [["soon", 4.1, true], ["much later", 8, 
     expect(await player.time()).toBeLessThan(2.8);
   });
 }
+
+function growingCues(text, start, end, wordSec) {
+  const words = text.split(" ");
+  return words.map((_, i) => ({
+    start: start + i * wordSec,
+    end: i === words.length - 1 ? end : start + (i + 1) * wordSec,
+    text: words.slice(0, i + 1).join(" ")
+  }));
+}
+
+test("youtube live: Left restarts a caption written over the previous one", async ({ openPlayer }) => {
+  const player = await openPlayer("youtube");
+  await player.page.mouse.move(1200, 700);
+  await player.rewriteLines();
+  await player.playCues([
+    ...growingCues("the top of the hour", 0.5, 3, 0.25),
+    ...growingCues("the US at noon today", 3, 5.5, 0.25),
+    ...growingCues("on Cuba and more", 5.5, 9, 0.25)
+  ]);
+  await player.play();
+  await player.playUntil(4.8);
+  await expect(player.words).toHaveText(["the", "US", "at", "noon", "today"]);
+  await pressLeft(player);
+  expect(await player.time()).toBeGreaterThan(2.9);
+  await waitForPause(player);
+  await player.page.waitForTimeout(500);
+  expect(await player.time()).toBeGreaterThan(5);
+  expect(await player.time()).toBeLessThan(5.6);
+  await expect(player.words).toHaveText(["the", "US", "at", "noon", "today"]);
+  await pressLeft(player);
+  expect(await player.time()).toBeLessThan(1.2);
+  await waitForPause(player);
+  expect(await player.time()).toBeGreaterThan(2.6);
+  expect(await player.time()).toBeLessThan(3.1);
+});
+
+test("youtube live: a second line rewritten under an unchanged one, or moved up, is a new subtitle", async ({ openPlayer }) => {
+  const player = await openPlayer("youtube");
+  await player.page.mouse.move(1200, 700);
+  await player.rewriteLines();
+  await player.play();
+  const show = async (time, ...lines) => {
+    await player.playUntil(time);
+    await player.show(...lines);
+  };
+  await show(0.5, "first line", "second words");
+  await show(2, "first line", "another sentence");
+  await show(3.5, "another sentence", "final remark");
+  await player.playUntil(4.3);
+  await expect(player.words).toHaveText(["another", "sentence", "final", "remark"]);
+  await pressLeft(player);
+  expect(await player.time()).toBeGreaterThan(3.3);
+  await pressLeft(player);
+  expect(await player.time()).toBeGreaterThan(1.8);
+  expect(await player.time()).toBeLessThan(2.6);
+});
+
+test("youtube: contiguous captions with one or two reused lines are separate subtitles", async ({ openPlayer }) => {
+  test.setTimeout(60000);
+  const captions = [
+    ["That same summer", "we made a plan"],
+    ["a new game came", "out of nowhere"],
+    ["closely related to it"],
+    ["This game was", "a surprise"],
+    ["So let us see"]
+  ];
+  const player = await openPlayer("youtube");
+  await player.page.mouse.move(1200, 700);
+  await player.rewriteLines();
+  await player.playCues(
+    captions.flatMap((lines, i) => lines.map((text) => ({ start: 0.5 + i * 1.5, end: 2 + i * 1.5, text })))
+  );
+  await player.play();
+  for (let i = 0; i < captions.length; i++) {
+    const start = 0.5 + i * 1.5;
+    await player.playUntil(start + 0.9);
+    await pressLeft(player);
+    expect(await player.time()).toBeGreaterThan(start - 0.1);
+    await waitForPause(player);
+    await player.page.waitForTimeout(400);
+    expect(await player.time()).toBeGreaterThan(start + 1.1);
+    expect(await player.time()).toBeLessThan(start + 1.6);
+    await expect(player.words).toHaveText(captions[i].join(" ").split(" "));
+    await resume(player);
+  }
+});

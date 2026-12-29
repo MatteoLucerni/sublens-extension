@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.23]
+
+### Fixed
+- YouTube: when a caption follows another without a gap, as in many videos and in live streams, Left Arrow and the previous-subtitle button restart the caption on screen instead of going back several captions, and the replay pauses at its end. YouTube writes each new caption over the previous one, which was mistaken for the same caption growing.
+
 ## [1.6.22]
 
 ### Fixed

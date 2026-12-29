@@ -558,7 +558,9 @@ function removeOverlay(overlay) {
 }
 
 function reconcileLines(lineContainers) {
-  const incoming = lineContainers.map((lineEl) => ({ lineEl, text: getLineText(lineEl) }));
+  const incoming = lineContainers
+    .map((lineEl) => ({ lineEl, text: getLineText(lineEl) }))
+    .filter(({ text }) => !PLATFORM.rewritesCaptionLines || text.trim());
   const usedOldIndexes = new Set();
   const newActiveLines = [];
   const startedLines = [];
@@ -570,7 +572,7 @@ function reconcileLines(lineContainers) {
 
   for (const { lineEl, text } of incoming) {
     let matchIndex = activeLines.findIndex(
-      (line, idx) => !usedOldIndexes.has(idx) && line.lineEl === lineEl
+      (line, idx) => !usedOldIndexes.has(idx) && line.lineEl === lineEl && isSameCaptionLine(line, text)
     );
     if (matchIndex === -1) {
       matchIndex = activeLines.findIndex(

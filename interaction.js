@@ -564,6 +564,12 @@ function positionPopup(popup, anchorViewportRect) {
   popup.style.left = `${left}px`;
 }
 
+function repositionOpenPopup() {
+  const popup = document.getElementById("nse-popup");
+  const anchor = document.querySelector(".nse-word.selected")?.closest(".nse-overlay");
+  if (popup && anchor) positionPopup(popup, anchor.getBoundingClientRect());
+}
+
 function removePopupElement() {
   const popup = document.getElementById("nse-popup");
   if (!popup) return false;

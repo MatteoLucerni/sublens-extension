@@ -33,42 +33,6 @@ function findCanonicalContainer() {
   return null;
 }
 
-function findSubtitleContainer() {
-  const canonical = findCanonicalContainer();
-  if (canonical) {
-    log("container found via selector", canonical);
-    return canonical;
-  }
-  if (PLATFORM.allowStructuralFallback === false) return null;
-  const fallback = findStructuralFallback();
-  if (fallback) log("container found via structural fallback", fallback);
-  return fallback;
-}
-
-function findStructuralFallback() {
-  const video = getVideo();
-  if (!video) {
-    log("structural fallback: no video element found");
-    return null;
-  }
-  const videoRect = video.getBoundingClientRect();
-
-  for (const div of document.querySelectorAll("div")) {
-    if (getComputedStyle(div).position !== "absolute") continue;
-    if (!div.textContent.trim()) continue;
-
-    const rect = div.getBoundingClientRect();
-    const insideVideo =
-      rect.left >= videoRect.left &&
-      rect.right <= videoRect.right &&
-      rect.top >= videoRect.top &&
-      rect.bottom <= videoRect.bottom;
-
-    if (insideVideo) return div.parentElement ?? div;
-  }
-  return null;
-}
-
 function hasImageSubtitles(container) {
   return !!container.querySelector("svg, img");
 }
@@ -242,6 +206,10 @@ function buildOnboarding() {
   });
   card.appendChild(button);
 
+  for (const type of ONBOARDING_BLOCKED_EVENTS) {
+    backdrop.addEventListener(type, (e) => e.stopPropagation());
+  }
+
   backdrop.appendChild(card);
   return backdrop;
 }
@@ -250,7 +218,7 @@ async function showOnboardingIfFirstRun() {
   if (document.getElementById("nse-onboard")) return;
   if (await nseGetOnboarded()) return;
   if (document.getElementById("nse-onboard")) return;
-  document.body.appendChild(buildOnboarding());
+  getAppendTarget().appendChild(buildOnboarding());
 }
 
 function syncSubtitleContainer() {
@@ -277,7 +245,7 @@ function syncSubtitleContainer() {
 
 function init() {
   log("init() called");
-  const existing = findSubtitleContainer();
+  const existing = findCanonicalContainer();
   if (existing) watchContainer(existing);
 
   if (!containerWatchdog) {
@@ -302,6 +270,7 @@ function onLayoutTick() {
   syncActivePlayer();
   checkOverlayLayout();
   updateNativeCaptions();
+  clipOverlaysUnderHeader();
 }
 
 function isCurrentPlatformEnabled() {
@@ -396,9 +365,12 @@ document.addEventListener("keydown", onGlobalKeydown, { capture: true });
 
 window.addEventListener("resize", repositionAllOverlays);
 
+window.addEventListener("scroll", clipOverlaysUnderHeader, { passive: true });
+
 document.addEventListener("fullscreenchange", () => {
   log("fullscreenchange", document.fullscreenElement);
-  maxControlsHeight = 0;
+  const onboarding = document.getElementById("nse-onboard");
+  if (onboarding) reparentToCurrentTarget(onboarding);
   for (const line of activeLines) reparentToCurrentTarget(line.overlay);
   removePopup();
   repositionAllOverlays();

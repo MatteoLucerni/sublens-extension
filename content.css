@@ -25,7 +25,7 @@
   filter: none !important;
 }
 
-html.nse-platform-youtube #ytp-caption-window-container:not([data-nse-native]) .ytp-caption-segment {
+html.nse-platform-youtube #ytp-caption-window-container:not([data-nse-native]) .ytp-caption-segment:not(.caption-window:has(svg, img) *) {
   visibility: hidden !important;
 }
 

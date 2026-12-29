@@ -120,3 +120,26 @@ test("B32: a previous line still on screen is replayed until it ends", async ({ 
   await player.page.waitForTimeout(300);
   expect(await player.paused()).toBe(false);
 });
+
+for (const redrawDelay of [0.3, 0.6, 1.1]) {
+  test(`netflix: a restarted line drawn again ${redrawDelay} s after the seek still pauses at its end`, async ({ openPlayer }) => {
+    const player = await startCues(openPlayer, "netflix", [
+      FIRST,
+      { start: 2, end: 4, text: "second line" },
+      { start: 4, end: 7, text: "third line" }
+    ]);
+    await player.setRedrawDelay(redrawDelay);
+    await player.playUntil(3);
+    await pressLeft(player);
+    await player.playUntil(3.9);
+    await waitForPause(player);
+    expect(await player.time()).toBeLessThan(4.5);
+    await resume(player);
+    await player.playUntil(5);
+    await pressLeft(player);
+    expect(await player.time()).toBeGreaterThan(3.9);
+    await pressLeft(player);
+    expect(await player.time()).toBeGreaterThan(1.9);
+    expect(await player.time()).toBeLessThan(2.5);
+  });
+}

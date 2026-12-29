@@ -87,6 +87,7 @@ function getLineContainers(container) {
 }
 
 function logDomSnapshot(container) {
+  if (!DEBUG) return;
   log("container.outerHTML", container.outerHTML);
   log("container.textContent", JSON.stringify(container.textContent));
 }

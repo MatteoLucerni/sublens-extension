@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.17]
+
+### Changed
+- Prime Video: with blur off, subtitles keep a fixed position above the controls instead of moving when the controls appear or hide. Blurred subtitles still follow the player's own caption until they are revealed.
+
+### Fixed
+- Netflix: the title and buttons over a trailer on a browse page are no longer hidden and turned into clickable subtitles.
+- Netflix: the subtitle on screen no longer jumps when the player controls first appear, and the controls height is remembered after a resize.
+- Subtitles and the open translation popup follow the player when it changes size or enters another layout, instead of staying where they were until the popup is closed.
+- YouTube: subtitles no longer cover the page header while scrolling.
+- YouTube: the "click the gear for settings" captions hint is readable again.
+- The first-run screen is visible when the player is already in fullscreen, and its clicks and keys no longer reach the player.
+
 ## [1.6.16]
 
 ### Fixed

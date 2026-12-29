@@ -14,6 +14,16 @@ const OVERLAY_MIN_SIDE_PADDING_PX = 8;
 const LINE_ADJACENT_GAP_PX = 2;
 const LAYOUT_CHECK_INTERVAL_MS = 250;
 const LAYOUT_SETTLE_MS = 1000;
+const ONBOARDING_BLOCKED_EVENTS = [
+  "pointerdown",
+  "pointerup",
+  "mousedown",
+  "mouseup",
+  "click",
+  "dblclick",
+  "keydown",
+  "keyup"
+];
 const FRAME_CLIP_MAX_DEPTH = 12;
 const NATIVE_ALIGN_TOLERANCE_PX = 4;
 const BLUR_RATIO = 0.24;
@@ -56,6 +66,9 @@ const BACK_BUTTON_SIZE_RATIO = 0.8;
 let activeLines = [];
 let currentContainer = null;
 let maxControlsHeight = 0;
+let lastControlsHeight = 0;
+let reservedControlsHeight = 0;
+let frameMovedUntil = 0;
 let lastLayoutKey = "";
 let layoutPending = false;
 let layoutSettleUntil = 0;

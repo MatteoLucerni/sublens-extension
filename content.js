@@ -5,6 +5,7 @@ let containerWatchdog = null;
 let containerSyncTimer = null;
 let videoResizeObserver = null;
 let observedVideo = null;
+let lastPointerTarget = null;
 
 async function seekPlayer(timeMs) {
   if (!PLATFORM.usesBackgroundSeek) {
@@ -88,6 +89,7 @@ function processSubtitle(container) {
 
   const lineContainers = getLineContainers(container);
   log("lineContainers found", lineContainers.length, lineContainers);
+  if (holdReplayedLines(lineContainers)) return;
   if (lineContainers.length === 0) {
     if (!isInteractionLocked()) removeAllOverlays();
     return;
@@ -325,19 +327,25 @@ function applyEnabledState() {
   else stopExtension();
 }
 
+function isKeyboardFocusedSlider(target) {
+  if (!(target instanceof HTMLElement) || target.getAttribute("role") !== "slider") return false;
+  return !lastPointerTarget || !target.contains(lastPointerTarget);
+}
+
 function isEditableTarget(target) {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
 function onGlobalKeydown(e) {
+  if (e.key === "Tab") lastPointerTarget = null;
   if (e.key !== "ArrowLeft") return;
   if (!nseStarted) return;
   log("onGlobalKeydown: ArrowLeft detected", "repeat", e.repeat, "target", e.target);
   if (!settings.jumpToPreviousSubtitleOnBack) return;
   if (e.repeat) return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  if (isEditableTarget(e.target)) return;
+  if (isEditableTarget(e.target) || isKeyboardFocusedSlider(e.target)) return;
   if (!getVideo()) return;
   if (!hasBackTarget()) return;
 
@@ -371,6 +379,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 document.addEventListener("keydown", onGlobalKeydown, { capture: true });
 
+document.addEventListener("pointerdown", (e) => { lastPointerTarget = e.target; }, { capture: true });
 document.addEventListener("mousemove", onPointerMove, { capture: true, passive: true });
 document.addEventListener("pointerdown", onPressStart, { capture: true });
 for (const type of ["pointerup", "mouseup", "click"]) {

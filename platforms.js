@@ -35,6 +35,7 @@ const NSE_PLATFORMS = {
       '[data-uia="watch-video-speed-controls"]'
     ],
     processDebounceMs: 0,
+    pauseBeforeCueSec: 0.2,
     areCaptionsEnabled: () => {
       const root = document.documentElement;
       root.removeAttribute("data-nse-captions");

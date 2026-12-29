@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.20]
+
+### Fixed
+- Seeking right after Left Arrow, for example with Right Arrow, no longer pauses the video by itself.
+- Long lines, and lines replayed at a slow speed, are no longer cut after 15 seconds.
+- Netflix and Prime Video: when a replayed line ends, it stays on screen while the video is paused instead of leaving an empty picture.
+- Prime Video: Left Arrow on a paused video plays the line again instead of leaving the video paused.
+- Netflix: if the player cannot be controlled, the video is no longer moved directly, which Netflix can answer with a playback error. The next Left Arrow press goes to the player's own rewind.
+- After an extension update, tabs left open show a message asking to reload the page instead of "Translation unavailable".
+- Left Arrow reaches a slider, such as the volume, when it was focused from the keyboard.
+- Netflix: two identical lines in a row are separate subtitles when the screen is empty between them.
+- A replayed line no longer pauses at its start, at random, when the player still draws the previous subtitle for a moment after the jump.
+
 ## [1.6.19]
 
 ### Fixed

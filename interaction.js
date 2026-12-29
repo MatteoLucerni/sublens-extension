@@ -378,7 +378,7 @@ function renderPopupResult(popup, result) {
   if (!result || result.error) {
     const error = document.createElement("div");
     error.className = "nse-error";
-    error.textContent = "Translation unavailable";
+    error.textContent = isExtensionContextValid() ? "Translation unavailable" : "Sublens was updated. Reload the page.";
     popup.appendChild(error);
     return;
   }

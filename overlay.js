@@ -373,15 +373,35 @@ function layoutOverlays() {
 function getCoveringRects() {
   const root = document.fullscreenElement ?? document;
   return Array.from(root.querySelectorAll(PLATFORM.coveringSelectors.join(",")))
+    .filter((el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
     .map((el) => el.getBoundingClientRect())
     .filter((rect) => rect.width > 0 && rect.height > 0);
 }
 
+function subtractRect(rect, other) {
+  if (!rectsOverlap(rect, other)) return [rect];
+  const top = Math.max(rect.top, other.top);
+  const bottom = Math.min(rect.bottom, other.bottom);
+  return [
+    { ...rect, bottom: top },
+    { ...rect, top: bottom },
+    { left: rect.left, right: other.left, top, bottom },
+    { left: other.right, right: rect.right, top, bottom }
+  ].filter((piece) => piece.right > piece.left && piece.bottom > piece.top);
+}
+
+function rectsOverlap(a, b) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
 function getUncoveredClipPath(rect, coveringRects) {
-  const holes = coveringRects.filter(
-    (cover) =>
-      cover.left < rect.right && cover.right > rect.left && cover.top < rect.bottom && cover.bottom > rect.top
-  );
+  const holes = [];
+  for (const { left, top, right, bottom } of coveringRects.filter((cover) => rectsOverlap(cover, rect))) {
+    const pieces = holes.reduce((rest, hole) => rest.flatMap((piece) => subtractRect(piece, hole)), [
+      { left, top, right, bottom }
+    ]);
+    holes.push(...pieces);
+  }
   if (holes.length === 0) return "";
   const box = (left, top, right, bottom) => `M${left} ${top}H${right}V${bottom}H${left}Z`;
   const spread = CLIP_SPREAD_PX;
@@ -400,6 +420,14 @@ function clipCoveredOverlays() {
   for (const el of elements) {
     el.style.clipPath = getUncoveredClipPath(el.getBoundingClientRect(), coveringRects);
   }
+}
+
+function scheduleCoveredClip() {
+  if (coveredClipFrame !== null || activeLines.length === 0) return;
+  coveredClipFrame = requestAnimationFrame(() => {
+    coveredClipFrame = null;
+    clipCoveredOverlays();
+  });
 }
 
 function repositionAllOverlays() {

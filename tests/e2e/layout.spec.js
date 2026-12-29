@@ -148,6 +148,61 @@ for (const fullscreen of [false, true]) {
   });
 }
 
+const SEEK_PREVIEWS = {
+  netflix: '<div data-uia="trick-play" class="image"></div><div data-uia="trick-play+time" class="time"></div>',
+  primevideo:
+    '<div class="atvwebplayersdk-trickplay-image image"></div><div class="atvwebplayersdk-trickplay-time time"></div>',
+  youtube: '<div class="ytp-tooltip-bg image"></div><div class="ytp-tooltip-progress-bar-pill time"></div>'
+};
+
+for (const [platform, markup] of Object.entries(SEEK_PREVIEWS)) {
+  test(`${platform}: subtitles stay under the progress bar preview while it moves`, async ({ openPlayer }) => {
+    const player = await openPlayer(platform);
+    await player.show("Hello my dear old friend");
+    await placed(player);
+    const topmost = (index) =>
+      player.words.nth(index).evaluate((word) => {
+        const box = word.getBoundingClientRect();
+        const el = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return el.closest(".image, .time, .nse-overlay")?.classList.contains("nse-overlay") ? "subtitle" : "preview";
+      });
+    await player.page.evaluate((html) => {
+      const preview = document.createElement("div");
+      preview.id = "preview";
+      preview.innerHTML = html;
+      document.querySelector(".player").append(preview);
+      window.movePreview = (index) => {
+        const word = document.querySelectorAll(".nse-word")[index].getBoundingClientRect();
+        const box = `position: absolute; background: #333; left: ${word.left}px; width: ${word.width}px;`;
+        preview.children[0].style.cssText = `${box} top: ${word.top - 80}px; height: ${word.height + 80}px`;
+        preview.children[1].style.cssText = `${box} top: ${word.top}px; height: ${word.height}px`;
+      };
+      movePreview(4);
+    }, markup);
+    await expect.poll(() => topmost(4)).toBe("preview");
+    expect(await topmost(0)).toBe("subtitle");
+
+    const framesToFollow = await player.page.evaluate(async () => {
+      const clip = () => document.querySelector(".nse-overlay").style.clipPath;
+      const before = clip();
+      movePreview(0);
+      document.dispatchEvent(new MouseEvent("mousemove", { clientX: 5, clientY: 5 }));
+      let frames = 0;
+      while (clip() === before) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        frames++;
+      }
+      return frames;
+    });
+    expect(framesToFollow).toBeLessThanOrEqual(2);
+    expect(await topmost(0)).toBe("preview");
+    expect(await topmost(4)).toBe("subtitle");
+
+    await player.page.evaluate(() => { document.getElementById("preview").style.opacity = "0"; });
+    await expect(player.overlays.first()).toHaveCSS("clip-path", "none");
+  });
+}
+
 test("the first-run screen is visible in fullscreen and its clicks do not reach the player", async ({ openPlayer, setSettings }) => {
   await setSettings({ onboardingCompleted: false, youtubeEnabled: false });
   const { page } = await openPlayer("youtube");

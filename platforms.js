@@ -32,7 +32,9 @@ const NSE_PLATFORMS = {
       '[data-uia="watch-video-episode-preview"]',
       '[data-uia="selector-episode"]',
       '[data-uia="selector-audio-subtitle"]',
-      '[data-uia="watch-video-speed-controls"]'
+      '[data-uia="watch-video-speed-controls"]',
+      '[data-uia="trick-play"]',
+      '[data-uia="trick-play+time"]'
     ],
     processDebounceMs: 0,
     pauseBeforeCueSec: 0.2,
@@ -56,7 +58,7 @@ const NSE_PLATFORMS = {
     repositionOnlyOnChange: true,
     snapToBottomBand: true,
     controlsGapRatio: 0.03,
-    coveringSelectors: ["#masthead-container"],
+    coveringSelectors: ["#masthead-container", ".ytp-tooltip-bg", ".ytp-tooltip-progress-bar-pill"],
     playerFrameSelector: "#movie_player, .html5-video-player",
     selectVideo: selectLargestVideo,
     usesImageSubtitleGuard: false,
@@ -90,6 +92,7 @@ const NSE_PLATFORMS = {
     repositionOnlyOnChange: true,
     cueBoundaryOnTextChange: true,
     controlsReservedHeightRatio: 0.21,
+    coveringSelectors: [".atvwebplayersdk-trickplay-image", ".atvwebplayersdk-trickplay-time"],
     snapToBottomBand: true,
     pinOnlyWhenRevealed: true,
     pauseBeforeCueSec: 0.2,

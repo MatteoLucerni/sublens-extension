@@ -97,6 +97,11 @@ function getVideo() {
   return videoCache;
 }
 
+function getActivePlayer() {
+  if (!PLATFORM.playerFrameSelector) return null;
+  return getVideo()?.closest(PLATFORM.playerFrameSelector) ?? null;
+}
+
 function getAppendTarget() {
   return document.fullscreenElement ?? document.body;
 }

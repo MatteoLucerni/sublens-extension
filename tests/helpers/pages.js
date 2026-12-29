@@ -64,7 +64,7 @@ const PLATFORM_PAGES = {
       `
       document.getElementById("movie_player").getOption = () => ({ languageCode: "en" });
       fake.render = (lines) => {
-        const root = document.getElementById("ytp-caption-window-container");
+        const root = fake.video().closest(".player").querySelector("#ytp-caption-window-container");
         root.replaceChildren();
         if (lines.length === 0) return;
         const win = document.createElement("div");

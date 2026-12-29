@@ -36,11 +36,21 @@ function onVideoPause(e) {
   if (settings.autoRemoveBlurOnPause) revealAllOverlays();
 }
 
+function onVideoPlay(e) {
+  const video = e.target;
+  if (extensionPaused) {
+    setTimeout(() => {
+      if (!video.paused) extensionPaused = false;
+    }, PAUSE_CONFIRM_USER_MS);
+  }
+  blurUnheldOverlays();
+}
+
 function attachVideoListeners(video) {
   if (video.dataset.nseListenersAttached) return;
   video.dataset.nseListenersAttached = "true";
   video.addEventListener("pause", onVideoPause);
-  video.addEventListener("play", blurUnheldOverlays);
+  video.addEventListener("play", onVideoPlay);
   video.addEventListener("seeking", onVideoSeeking);
   video.addEventListener("timeupdate", onVideoTimeUpdate);
 }
@@ -49,7 +59,7 @@ function detachVideoListeners(video) {
   if (!video.dataset.nseListenersAttached) return;
   delete video.dataset.nseListenersAttached;
   video.removeEventListener("pause", onVideoPause);
-  video.removeEventListener("play", blurUnheldOverlays);
+  video.removeEventListener("play", onVideoPlay);
   video.removeEventListener("seeking", onVideoSeeking);
   video.removeEventListener("timeupdate", onVideoTimeUpdate);
 }
@@ -215,7 +225,7 @@ function getLayoutKey(frame) {
 }
 
 function isLayoutFrozen() {
-  if (isInteractionLocked() || dragActive || translationPending || isBackButtonHovered()) return true;
+  if (isInteractionLocked() || dragActive || isBackButtonHovered()) return true;
   return activeLines.some((line) => line.overlay.matches(":hover"));
 }
 
@@ -364,6 +374,11 @@ function createOverlay(lineEl) {
   return overlay;
 }
 
+function removeOverlay(overlay) {
+  overlay.remove();
+  if (overlay.dataset.hovered === "true") releaseInteractionWhenIdle();
+}
+
 function reconcileLines(lineContainers) {
   const incoming = lineContainers.map((lineEl) => ({ lineEl, text: getLineText(lineEl) }));
   const usedOldIndexes = new Set();
@@ -405,7 +420,7 @@ function reconcileLines(lineContainers) {
 
   for (let i = 0; i < activeLines.length; i++) {
     if (!usedOldIndexes.has(i)) {
-      activeLines[i].overlay.remove();
+      removeOverlay(activeLines[i].overlay);
       hasRemovedCue = true;
     }
   }
@@ -424,7 +439,7 @@ function reconcileLines(lineContainers) {
 function removeAllOverlays() {
   if (activeLines.length > 0) markCueEnded();
   for (const line of activeLines) {
-    line.overlay.remove();
+    removeOverlay(line.overlay);
     if (line.lineEl) line.lineEl.style.visibility = "";
   }
   activeLines = [];
@@ -486,14 +501,16 @@ function isSubtitleHoverTarget(el) {
 
 function endSubtitleHover(e) {
   if (isSubtitleHoverTarget(e.relatedTarget)) return;
-  if (isPopupOpen() || selectionStart !== null || translationPending) return;
-  if (settings.autoPauseOnHover) releaseInteraction();
+  if (isInteractionLocked()) return;
+  releaseInteraction();
   if (!getVideo()?.paused) blurUnheldOverlays();
   syncBackButtonReveal();
 }
 
 function hideBackButton() {
-  if (backButton) backButton.hidden = true;
+  if (!backButton || backButton.hidden) return;
+  backButton.hidden = true;
+  if (isBackButtonHovered()) releaseInteractionWhenIdle();
 }
 
 function getPlacedOverlayBounds() {

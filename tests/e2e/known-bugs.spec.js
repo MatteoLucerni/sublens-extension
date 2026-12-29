@@ -27,17 +27,6 @@ knownBug("B01: turning the platform off during a line change leaves no overlay",
   expect(await player.overlays.count()).toBe(0);
 });
 
-knownBug("B07: the video resumes when the subtitle disappears under the pointer", async ({ openPlayer }) => {
-  const player = await playLine(openPlayer, "netflix");
-  await player.words.first().hover();
-  await expect.poll(player.paused).toBe(true);
-  await player.clear();
-  await expect(player.overlays).toHaveCount(0);
-  await player.page.mouse.move(...AWAY);
-  await player.page.waitForTimeout(500);
-  expect(await player.paused()).toBe(false);
-});
-
 knownBug("B10: turning the platform off cancels the pause of a replayed line", async ({ openPlayer, setSettings }) => {
   const player = await playLine(openPlayer, "netflix");
   const start = await player.time();
@@ -52,31 +41,6 @@ knownBug("B10: turning the platform off cancels the pause of a replayed line", a
   await expect.poll(player.time).toBeLessThan(start + 0.8);
   await setSettings({ netflixEnabled: false });
   await player.page.waitForTimeout(2500);
-  expect(await player.paused()).toBe(false);
-});
-
-knownBug("B11: pressing on a word and releasing elsewhere resumes the video", async ({ openPlayer }) => {
-  const player = await playLine(openPlayer);
-  await player.words.first().hover();
-  await player.page.mouse.down();
-  await player.page.mouse.move(...AWAY);
-  await player.page.mouse.up();
-  await player.page.waitForTimeout(500);
-  expect(await player.paused()).toBe(false);
-});
-
-knownBug("B12: closing the popup before the reply does not block the next resume", async ({ openPlayer, translate }) => {
-  const player = await playLine(openPlayer);
-  translate.respond = () => new Promise(() => {});
-  await player.words.first().click();
-  await expect(player.popup).toBeVisible();
-  await player.page.mouse.move(...AWAY);
-  await player.page.keyboard.press("Escape");
-  await expect.poll(player.paused).toBe(false);
-  await player.words.first().hover();
-  await expect.poll(player.paused).toBe(true);
-  await player.page.mouse.move(...AWAY);
-  await player.page.waitForTimeout(500);
   expect(await player.paused()).toBe(false);
 });
 

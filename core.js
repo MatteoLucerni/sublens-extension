@@ -39,6 +39,7 @@ const CUE_HISTORY_EPSILON_SEC = 0.05;
 const PAUSE_BEFORE_NEXT_CUE_SEC = 0.05;
 const PAUSE_SCHEDULE_SAFETY_MS = 15000;
 const PAUSE_CONFIRM_USER_MS = 600;
+const IDLE_RELEASE_DELAY_MS = 150;
 const CUE_HISTORY_MAX_AGE_SEC = 30;
 const CUE_JUMP_SEEK_GRACE_MS = 3000;
 const USER_SEEK_MIN_SEC = 1;
@@ -59,6 +60,8 @@ let videoCache = null;
 
 let extensionPaused = false;
 let wasPlayingBeforePause = false;
+let interactionMediaKey = null;
+let idleReleaseTimer = null;
 let selectionStart = null;
 let selectionEnd = null;
 let selectionTimer = null;
@@ -66,7 +69,6 @@ let selectionTimer = null;
 let dragAnchor = null;
 let dragActive = false;
 let suppressClickAfterDrag = false;
-let translationPending = false;
 let currentTtsAudio = null;
 let ttsRequestId = 0;
 

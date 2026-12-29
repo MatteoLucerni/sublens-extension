@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.18]
+
+### Fixed
+- Netflix: subtitles are no longer drawn over the player's own panels (next episode, episode list, audio and subtitles, speed). The covered part is hidden while the panel is open.
+
 ## [1.6.17]
 
 ### Changed

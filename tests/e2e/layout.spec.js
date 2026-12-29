@@ -119,6 +119,35 @@ test("youtube: subtitles scroll under the page header", async ({ openPlayer }) =
   await expect(player.overlays.first()).toHaveCSS("clip-path", "none");
 });
 
+for (const fullscreen of [false, true]) {
+  test(`netflix: subtitles stay under an open player panel${fullscreen ? " in fullscreen" : ""}`, async ({ openPlayer }) => {
+    const player = await openPlayer("netflix");
+    if (fullscreen) await player.page.evaluate(() => document.querySelector(".player").requestFullscreen());
+    await player.show("Hello my dear old friend");
+    await placed(player);
+    await player.page.waitForTimeout(400);
+    const topmost = (index) =>
+      player.words.nth(index).evaluate((word) => {
+        const box = word.getBoundingClientRect();
+        const el = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return el.closest(".panel, .nse-overlay")?.className.split(" ")[0];
+      });
+    expect(await topmost(4)).toBe("nse-overlay");
+    await player.page.evaluate(() => {
+      const word = document.querySelectorAll(".nse-word")[3].getBoundingClientRect();
+      const panel = document.createElement("div");
+      panel.className = "panel";
+      panel.dataset.uia = "watch-video-episode-preview";
+      panel.style.cssText = `position: absolute; left: ${word.left}px; top: 100px; right: 0; bottom: 50px; background: #333`;
+      document.querySelector(".player").append(panel);
+    });
+    await expect.poll(() => topmost(4)).toBe("panel");
+    expect(await topmost(0)).toBe("nse-overlay");
+    await player.page.evaluate(() => document.querySelector(".panel").remove());
+    await expect.poll(() => topmost(4)).toBe("nse-overlay");
+  });
+}
+
 test("the first-run screen is visible in fullscreen and its clicks do not reach the player", async ({ openPlayer, setSettings }) => {
   await setSettings({ onboardingCompleted: false, youtubeEnabled: false });
   const { page } = await openPlayer("youtube");

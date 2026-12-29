@@ -28,6 +28,12 @@ const NSE_PLATFORMS = {
     lineContainerSelector: '[class*="timedtext-text-container"]',
     cueRootSelector: '[class*="timedtext-text-container"]',
     usesBackgroundSeek: true,
+    coveringSelectors: [
+      '[data-uia="watch-video-episode-preview"]',
+      '[data-uia="selector-episode"]',
+      '[data-uia="selector-audio-subtitle"]',
+      '[data-uia="watch-video-speed-controls"]'
+    ],
     processDebounceMs: 0,
     areCaptionsEnabled: () => {
       const root = document.documentElement;
@@ -49,7 +55,7 @@ const NSE_PLATFORMS = {
     repositionOnlyOnChange: true,
     snapToBottomBand: true,
     controlsGapRatio: 0.03,
-    pageHeaderSelector: "#masthead-container",
+    coveringSelectors: ["#masthead-container"],
     playerFrameSelector: "#movie_player, .html5-video-player",
     selectVideo: selectLargestVideo,
     usesImageSubtitleGuard: false,

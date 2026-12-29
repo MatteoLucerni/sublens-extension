@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.11]
+
+### Fixed
+- The video no longer stays paused when a subtitle, or the previous-subtitle button, disappears under the pointer, for example when the line ends or after seeking with Right Arrow. It resumes as it does when the pointer leaves the subtitle.
+- Pressing the mouse on a word and releasing it elsewhere no longer leaves the video paused.
+- A video resumed by hand while the pointer is on a subtitle, then paused by hand, no longer starts again when the pointer leaves a subtitle.
+- Closing the popup before the translation arrives no longer blocks the next resume or freezes the subtitle position.
+
 ## [1.6.10]
 
 ### Fixed

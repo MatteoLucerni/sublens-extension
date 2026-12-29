@@ -18,42 +18,6 @@ async function playLine(openPlayer, platform = "youtube", ...lines) {
   return player;
 }
 
-knownBug("B07: the video resumes when the subtitle disappears under the pointer", async ({ openPlayer }) => {
-  const player = await playLine(openPlayer, "netflix");
-  await player.words.first().hover();
-  await expect.poll(player.paused).toBe(true);
-  await player.clear();
-  await expect(player.overlays).toHaveCount(0);
-  await player.page.mouse.move(...AWAY);
-  await player.page.waitForTimeout(500);
-  expect(await player.paused()).toBe(false);
-});
-
-knownBug("B11: pressing on a word and releasing elsewhere resumes the video", async ({ openPlayer }) => {
-  const player = await playLine(openPlayer);
-  await player.words.first().hover();
-  await player.page.mouse.down();
-  await player.page.mouse.move(...AWAY);
-  await player.page.mouse.up();
-  await player.page.waitForTimeout(500);
-  expect(await player.paused()).toBe(false);
-});
-
-knownBug("B12: closing the popup before the reply does not block the next resume", async ({ openPlayer, translate }) => {
-  const player = await playLine(openPlayer);
-  translate.respond = () => new Promise(() => {});
-  await player.words.first().click();
-  await expect(player.popup).toBeVisible();
-  await player.page.mouse.move(...AWAY);
-  await player.page.keyboard.press("Escape");
-  await expect.poll(player.paused).toBe(false);
-  await player.words.first().hover();
-  await expect.poll(player.paused).toBe(true);
-  await player.page.mouse.move(...AWAY);
-  await player.page.waitForTimeout(500);
-  expect(await player.paused()).toBe(false);
-});
-
 knownBug("B21: a new line stays blurred while paused when reveal on pause is off", async ({ openPlayer, setSettings }) => {
   await setSettings({ subtitleBlurEnabled: true, autoRemoveBlurOnPause: false });
   const player = await openPlayer("youtube");

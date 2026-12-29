@@ -4,6 +4,7 @@ function pauseForInteraction() {
   if (!extensionPaused) {
     wasPlayingBeforePause = !video.paused;
     extensionPaused = true;
+    interactionMediaKey = getCueMediaKey(video);
   }
   video.pause();
 }
@@ -12,6 +13,26 @@ function releaseInteraction() {
   if (!extensionPaused) return;
   extensionPaused = false;
   if (wasPlayingBeforePause) getVideo()?.play();
+}
+
+function isInteractionHeld() {
+  if (isInteractionLocked()) return true;
+  if (isBackButtonHovered() && !backButton.hidden) return true;
+  return activeLines.some((line) => line.overlay.dataset.hovered === "true");
+}
+
+function releaseInteractionWhenIdle() {
+  clearTimeout(idleReleaseTimer);
+  idleReleaseTimer = setTimeout(() => {
+    if (!extensionPaused || isInteractionHeld()) return;
+    const video = getVideo();
+    if (!video || getCueMediaKey(video) !== interactionMediaKey) {
+      log("releaseInteractionWhenIdle: media changed, dropping the pause without resuming");
+      extensionPaused = false;
+      return;
+    }
+    releaseInteraction();
+  }, IDLE_RELEASE_DELAY_MS);
 }
 
 function isClickInsidePlayer(e) {
@@ -128,7 +149,6 @@ function onSelectionEscape(e) {
 }
 
 async function translateAndShowPhrase(text, anchorRect) {
-  translationPending = true;
   const popup = showLoadingPopup(anchorRect, text);
 
   let result;
@@ -144,7 +164,6 @@ async function translateAndShowPhrase(text, anchorRect) {
     log("translate request threw", err);
     result = { error: true };
   }
-  translationPending = false;
 
   if (!popup.isConnected) return;
   renderPopupResult(popup, result);
@@ -242,6 +261,7 @@ function onWordDragEnd(e) {
 
   if (!wasDrag) {
     cancelSelection();
+    releaseInteractionWhenIdle();
     return;
   }
 

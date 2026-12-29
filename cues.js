@@ -102,6 +102,12 @@ function findKnownCueIndex(texts, time) {
   return cueHistory.findIndex((entry) => Math.abs(entry.time - time) < CUE_HISTORY_EPSILON_SEC);
 }
 
+function isLateReplayRedraw(texts) {
+  if (replayedCue.endTime != null) return false;
+  if (activeLines.some((line) => line.cue === replayedCue)) return false;
+  return areCueTextsRelated(texts, replayedCue.texts);
+}
+
 function recordCueStart(texts = [], time = getVideo()?.currentTime) {
   const video = getVideo();
   if (!video) return null;
@@ -124,6 +130,10 @@ function recordCueStart(texts = [], time = getVideo()?.currentTime) {
     if (knownIndex !== -1 && knownIndex <= replayedIndex) {
       log("recordCueStart: replayed cue rendered again", time);
       return cueHistory[knownIndex];
+    }
+    if (isLateReplayRedraw(texts)) {
+      log("recordCueStart: replayed cue rendered late", time);
+      return replayedCue;
     }
     if (knownIndex === -1 && time < (replayedCue.endTime ?? replayedCue.time) - CUE_HISTORY_EPSILON_SEC) {
       log("recordCueStart: rendered during the replay", time);

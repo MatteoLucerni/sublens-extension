@@ -36,11 +36,19 @@ const PLAYER_SCRIPT = `
       this.render([]);
     },
     captionDelay: 0,
+    redrawDelay: 0,
     playCues(cues) {
       let shown = "";
+      let redrawFrom = 0;
+      this.video().addEventListener("seeking", () => {
+        if (this.redrawDelay === 0) return;
+        redrawFrom = this.video().currentTime + this.redrawDelay;
+        shown = "";
+        this.clear();
+      });
       const update = () => {
         const time = this.video().currentTime - this.captionDelay;
-        const lines = cues.filter((cue) => time >= cue.start && time < cue.end).map((cue) => cue.text);
+        const lines = cues.filter((cue) => time >= redrawFrom && time >= cue.start && time < cue.end).map((cue) => cue.text);
         if (lines.join("|") !== shown) {
           shown = lines.join("|");
           this.render(lines);

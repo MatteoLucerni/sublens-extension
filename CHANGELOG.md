@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.12]
+
+### Fixed
+- Netflix: a line restarted with Left Arrow or the previous-subtitle button now always pauses at its end. When Netflix drew the subtitle again more than about 0.45 seconds after the jump, the video played on into the next lines and the line was stored twice.
+
 ## [1.6.11]
 
 ### Fixed

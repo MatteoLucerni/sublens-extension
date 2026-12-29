@@ -142,6 +142,15 @@ function findPreRollCue(texts, time, replayedIndex) {
   return cueHistory.slice(0, replayedIndex).reverse().find((entry) => areCueTextsRelated(texts, entry.texts)) ?? null;
 }
 
+function endUndrawnReplay(video, time) {
+  if (cueToPauseAtEnd !== replayedCue) return;
+  if (activeLines.some((line) => line.cue === replayedCue)) return;
+  clearPauseSchedule();
+  if (time - replayFromTime > UNDRAWN_REPLAY_MAX_GAP_SEC) return;
+  video.pause();
+  log("endUndrawnReplay: replayed cue never drawn, paused at the next one", time);
+}
+
 function recordCueStart(texts = [], time = getVideo()?.currentTime) {
   const video = getVideo();
   if (!video) return null;
@@ -178,6 +187,7 @@ function recordCueStart(texts = [], time = getVideo()?.currentTime) {
       log("recordCueStart: rendered during the replay", time);
       return replayedCue;
     }
+    endUndrawnReplay(video, time);
     replayedCue = null;
   }
 

@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.7]
+
+### Changed
+- Documentation: the README and the project instructions now match the code. Subtitle blur is documented as off by default and shown outside the advanced options, onboarding as appearing on the first supported site opened (not only Netflix), and the README project structure lists the missing website files. Smaller inaccuracies about popup placement, overlay alignment, the language list and the build script are corrected too. The website's landing and getting-started pages now say that Left Arrow restarts the current subtitle first, then steps back. No change to the extension's behavior.
+
 ## [1.6.6]
 
 ### Changed

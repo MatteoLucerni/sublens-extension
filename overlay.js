@@ -208,7 +208,7 @@ function getLayoutFrame() {
 }
 
 function isOverlayPinned() {
-  if (!PLATFORM.pinOnlyWhenRevealed || !settings.subtitleBlurEnabled) return true;
+  if (!PLATFORM.pinOnlyWhenRevealed || !settings.subtitleBlurEnabled || replayHeld) return true;
   return activeLines.some((line) => line.overlay.classList.contains("revealed"));
 }
 
@@ -223,7 +223,9 @@ function getNativeSignature(lineEl, measured, pinned) {
 function hasNativeGeometryChanged() {
   const pinned = isOverlayPinned();
   for (const line of activeLines) {
-    if (line.overlay.classList.contains("nse-unplaced") || !line.lineEl.isConnected) continue;
+    if (line.overlay.classList.contains("nse-unplaced")) continue;
+    if (line.placedPinned !== pinned) return true;
+    if (replayHeld || !line.lineEl.isConnected) continue;
     const measured = measureNativeLine(line.lineEl);
     if (measured && getNativeSignature(line.lineEl, measured, pinned) !== line.nativeSignature) return true;
   }
@@ -241,7 +243,7 @@ function isLayoutFrozen() {
 }
 
 function applyOverlayFont(overlay, lineEl, maxWidth) {
-  copyComputedStyles(overlay, findStyleSource(lineEl));
+  if (lineEl.isConnected) copyComputedStyles(overlay, findStyleSource(lineEl));
   const width = overlay.offsetWidth;
   if (width === 0 || width <= maxWidth) return width;
   const fontSize = parseFloat(overlay.style.getPropertyValue("font-size"));
@@ -277,6 +279,25 @@ function getBottomGroupStart(entries, bandTop) {
   return start;
 }
 
+function getLayoutEntry(line, frame, pinned) {
+  const measured = !replayHeld && line.lineEl.isConnected ? measureNativeLine(line.lineEl) : null;
+  if (measured) {
+    const rect = toDocumentRect(measured.rect);
+    line.lastNative = { rect, frame, align: measured.align };
+    return { line, rect, align: measured.align, signature: getNativeSignature(line.lineEl, measured, pinned) };
+  }
+  if (!line.lastNative) return null;
+  const { rect, frame: oldFrame, align } = line.lastNative;
+  const scaleX = frame.width / oldFrame.width;
+  const scaleY = frame.height / oldFrame.height;
+  const left = frame.left + (rect.left - oldFrame.left) * scaleX;
+  const right = frame.left + (rect.right - oldFrame.left) * scaleX;
+  const top = frame.top + (rect.top - oldFrame.top) * scaleY;
+  const bottom = frame.top + (rect.bottom - oldFrame.top) * scaleY;
+  const scaled = { top, left, right, bottom, width: right - left, height: bottom - top };
+  return { line, rect: scaled, align, signature: line.nativeSignature };
+}
+
 function layoutOverlays() {
   if (activeLines.length === 0) {
     layoutPending = false;
@@ -305,15 +326,8 @@ function layoutOverlays() {
   const entries = [];
   for (const line of activeLines) {
     if (frozen && !line.overlay.classList.contains("nse-unplaced")) continue;
-    if (!line.lineEl.isConnected) continue;
-    const measured = measureNativeLine(line.lineEl);
-    if (!measured) continue;
-    entries.push({
-      line,
-      rect: toDocumentRect(measured.rect),
-      align: measured.align,
-      signature: getNativeSignature(line.lineEl, measured, pinned)
-    });
+    const entry = getLayoutEntry(line, frame, pinned);
+    if (entry) entries.push(entry);
   }
   layoutPending = frozen || entries.length < activeLines.length;
   if (entries.length === 0) return;
@@ -364,6 +378,7 @@ function layoutOverlays() {
     overlay.style.transform = "translateY(-100%)";
     overlay.classList.remove("nse-unplaced");
     entry.line.nativeSignature = entry.signature;
+    entry.line.placedPinned = pinned;
     syncNativeVisibility(entry.line);
   }
   clipCoveredOverlays();

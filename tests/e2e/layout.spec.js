@@ -258,3 +258,49 @@ for (const blur of [false, true]) {
     else expect(Math.abs(moved)).toBeLessThan(1);
   });
 }
+
+async function holdReplayedLine(openPlayer, platform, gap) {
+  const player = await openPlayer(platform);
+  await player.page.mouse.move(1200, 700);
+  await player.playCues([
+    { start: 0.5, end: 2.5, text: "first line" },
+    { start: 2.5 + gap, end: 6, text: "second line" }
+  ]);
+  await player.play();
+  await player.playUntil(1.3);
+  await placed(player);
+  const playing = await overlayBox(player);
+  await player.page.keyboard.press("ArrowLeft");
+  await expect.poll(player.time).toBeLessThan(1.2);
+  await player.playUntil(2.2);
+  await expect.poll(player.paused).toBe(true);
+  await player.page.waitForTimeout(500);
+  await expect(player.words).toHaveText(["first", "line"]);
+  return { player, playing };
+}
+
+for (const [name, gap] of [["followed by silence", 1], ["followed by another line", 0]]) {
+  for (const reveal of [true, false]) {
+    test(`primevideo: a blurred replayed line ${name} moves above the controls at the pause, reveal on pause ${reveal ? "on" : "off"}`, async ({ openPlayer, setSettings }) => {
+      await setSettings({ subtitleBlurEnabled: true, autoRemoveBlurOnPause: reveal });
+      const { player, playing } = await holdReplayedLine(openPlayer, "primevideo", gap);
+      const pinnedBottom = await player.page.evaluate(() => {
+        const { bottom, height } = fake.video().getBoundingClientRect();
+        return bottom - height * 0.21;
+      });
+      expect(playing.bottom).toBeGreaterThan(pinnedBottom + 20);
+      expect((await overlayBox(player)).bottom).toBeCloseTo(pinnedBottom, 0);
+      await player.play();
+      await expect(player.words).toHaveText(["second", "line"]);
+      await expect.poll(async () => (await overlayBox(player)).bottom).toBeCloseTo(playing.bottom, 0);
+    });
+  }
+}
+
+test("netflix: a replayed line does not move at the pause, and follows a resize", async ({ openPlayer }) => {
+  const { player, playing } = await holdReplayedLine(openPlayer, "netflix", 1);
+  expect((await overlayBox(player)).bottom).toBeCloseTo(playing.bottom, 0);
+  await setPlayerSize(player, 640, 360);
+  await expect.poll(async () => (await overlayBox(player)).bottom).toBeLessThanOrEqual(360);
+  await expect(player.words).toHaveText(["first", "line"]);
+});

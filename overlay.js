@@ -453,17 +453,57 @@ function buildTokens(text) {
   });
 }
 
+function updateOverlayText(overlay, text) {
+  const tokens = buildTokens(text);
+  const nodes = [...overlay.childNodes];
+  let kept = 0;
+  while (kept < tokens.length && nodes[kept]?.textContent === tokens[kept].textContent) {
+    if (tokens[kept] instanceof Element) nodes[kept].dataset.word = tokens[kept].dataset.word;
+    kept++;
+  }
+  for (const node of nodes.slice(kept)) node.remove();
+  overlay.append(...tokens.slice(kept));
+}
+
+function isRevealedByPause() {
+  return settings.autoRemoveBlurOnPause && !!getVideo()?.paused;
+}
+
+function pauseForHover() {
+  stillHoverOrigin = null;
+  if (settings.autoPauseOnHover) pauseForInteraction();
+}
+
+function onSubtitlePointerEnter(e) {
+  stillHoverOrigin = null;
+  if (lastPointer && (lastPointer.x !== e.clientX || lastPointer.y !== e.clientY)) {
+    pauseForHover();
+    return;
+  }
+  stillHoverOrigin = { x: e.clientX, y: e.clientY };
+}
+
+function onPointerMove(e) {
+  const isFirstMove = !lastPointer;
+  lastPointer = { x: e.clientX, y: e.clientY };
+  if (!stillHoverOrigin) return;
+  const distance = Math.hypot(e.clientX - stillHoverOrigin.x, e.clientY - stillHoverOrigin.y);
+  if (isFirstMove && isSubtitleHoverTarget(e.target)) pauseForHover();
+  else if (!isInsideOverlay(e.target)) stillHoverOrigin = null;
+  else if (distance >= HOVER_MOVE_MIN_PX) pauseForHover();
+}
+
 function createOverlay(lineEl) {
   log("creating overlay for line", lineEl);
   const overlay = document.createElement("div");
   overlay.className = "nse-overlay nse-unplaced";
   copyComputedStyles(overlay, findStyleSource(lineEl));
 
-  overlay.addEventListener("mouseenter", () => {
+  overlay.addEventListener("mouseenter", (e) => {
     overlay.dataset.hovered = "true";
     overlay.classList.add("revealed");
     syncBackButtonReveal();
-    if (settings.autoPauseOnHover) pauseForInteraction();
+    onSubtitlePointerEnter(e);
   });
 
   overlay.addEventListener("mouseleave", (e) => {
@@ -473,8 +513,11 @@ function createOverlay(lineEl) {
 
   overlay.addEventListener("mousedown", onWordMouseDown);
   overlay.addEventListener("click", onWordClick);
+  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick"]) {
+    overlay.addEventListener(type, stopOverlayPress);
+  }
 
-  if (isPopupOpen() || isBackButtonHovered() || getVideo()?.paused) overlay.classList.add("revealed");
+  if (isPopupOpen() || isBackButtonHovered() || isRevealedByPause()) overlay.classList.add("revealed");
 
   getAppendTarget().appendChild(overlay);
   return overlay;
@@ -512,7 +555,7 @@ function reconcileLines(lineContainers) {
       line.lineEl = lineEl;
       line.goneTime = null;
       if (line.lastText !== text) {
-        line.overlay.replaceChildren(...buildTokens(text));
+        updateOverlayText(line.overlay, text);
         line.lastText = text;
         textChanged = true;
         if (PLATFORM.cueBoundaryOnTextChange) {
@@ -526,7 +569,7 @@ function reconcileLines(lineContainers) {
       log("reconcileLines: new/changed text", JSON.stringify(text));
       hasNewCue = true;
       const overlay = createOverlay(lineEl);
-      overlay.replaceChildren(...buildTokens(text));
+      updateOverlayText(overlay, text);
       const line = { lineEl, overlay, lastText: text, cue: null, goneTime: null };
       newActiveLines.push(line);
       startedLines.push(line);
@@ -600,10 +643,10 @@ function createBackButton() {
     stopPlayerEvent(e);
     jumpToPreviousCue();
   });
-  button.addEventListener("mouseenter", () => {
+  button.addEventListener("mouseenter", (e) => {
     button.dataset.hovered = "true";
     revealAllOverlays();
-    if (settings.autoPauseOnHover) pauseForInteraction();
+    onSubtitlePointerEnter(e);
   });
   button.addEventListener("mouseleave", (e) => {
     delete button.dataset.hovered;
@@ -625,7 +668,7 @@ function endSubtitleHover(e) {
   if (isSubtitleHoverTarget(e.relatedTarget)) return;
   if (isInteractionLocked()) return;
   releaseInteraction();
-  if (!getVideo()?.paused) blurUnheldOverlays();
+  if (!isRevealedByPause()) blurUnheldOverlays();
   syncBackButtonReveal();
 }
 

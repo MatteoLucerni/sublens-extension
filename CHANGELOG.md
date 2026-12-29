@@ -5,10 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [1.6.18]
+## [1.6.19]
 
 ### Fixed
 - Netflix: subtitles are no longer drawn over the player's own panels (next episode, episode list, audio and subtitles, speed). The covered part is hidden while the panel is open.
+
+## [1.6.18]
+
+### Fixed
+- A pointer resting where subtitles appear no longer pauses the video at every new line, and no longer stops a replay as soon as it starts. The video pauses only when the pointer really moves onto a subtitle.
+- YouTube: clicking a word while an automatic caption is still growing opens the popup.
+- YouTube: the popup closes when another page opens, and no longer leaves the video paused.
+- In fullscreen, clicks, double clicks and drags that start on a subtitle no longer reach the player.
+- With "Remove blur when paused" off, subtitles shown or left with the pointer while the video is paused stay blurred.
 
 ## [1.6.17]
 

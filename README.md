@@ -32,7 +32,7 @@ Subtitles can be blurred so you test your listening before reading. Blur is off 
 
 ### Click to Translate & Define
 
-**Click** any subtitle word for its translation and dictionary entry. **Ctrl/Cmd+click** additional words to combine them into one selection before looking them up, or **click and drag** across a line to select a whole phrase. The popup appears instantly with a loading spinner, then fills in with the translation, dictionary entries and example sentences, placed above or below the subtitles depending on which side has room.
+**Click** any subtitle word for its translation and dictionary entry. **Ctrl/Cmd+click** additional words to combine them into one selection before looking them up, or **click and drag** across a line to select a whole phrase. The popup appears instantly with a loading spinner, then fills in with the translation, dictionary entries and example sentences, placed above the subtitles when they sit in the lower half of the video and below them otherwise.
 
 ### Pronunciation
 
@@ -48,11 +48,11 @@ Press the **Left Arrow** key while a subtitle is on screen to restart that line 
 
 ### Stable Overlay Positioning
 
-Overlays are centered on the real text of the native captions, kept inside the video (long lines shrink to fit), stacked without overlaps, and re-laid out automatically after fullscreen, window resize or YouTube theater mode. While you hover a subtitle, select words or read the translation popup, the overlay never moves under your cursor.
+Overlays follow the position and alignment (left, center or right) of the native captions' text, kept inside the video (long lines shrink to fit), stacked without overlaps, and re-laid out automatically after fullscreen, window resize or YouTube theater mode. While you hover a subtitle, select words or read the translation popup, the overlay never moves under your cursor.
 
 ### Language Selection
 
-The subtitle (source) language is auto-detected from the active caption track on Netflix or YouTube, including auto-translated YouTube tracks (e.g. "English >> Italian" is detected as Italian, the language actually shown), or you can set it manually. On Prime Video, whose player exposes no caption-track language, the source language is detected by Google Translate (the "Auto" default). Pick the language translations and dictionary definitions are shown in from a curated list of 14 Latin/Cyrillic languages. Both apply live, no page reload.
+The subtitle (source) language is auto-detected from the active caption track on Netflix or YouTube, including auto-translated YouTube tracks (e.g. "English >> Italian" is detected as Italian, the language actually shown), or you can set it manually. On Prime Video, whose player exposes no caption-track language, the source language is detected by Google Translate (the "Auto" default). Pick the language translations and dictionary definitions are shown in from a curated list of 14 languages. Both apply live, no page reload.
 
 ### Per-Platform Enable/Disable
 
@@ -64,7 +64,7 @@ Built around a platform adapter (`platforms.js`) that isolates every platform-sp
 
 ### Toolbar Settings Popup
 
-Click the toolbar icon to open the settings popup: the language selects, the platform toggles, and six behavior toggles tucked under "Show advanced options" to keep the default view simple. Every control has a "?" tooltip explaining its effect. A footer links out to **Give Feedback**, the **Changelog**, and the **Website**, and shows the installed version.
+Click the toolbar icon to open the settings popup: the language selects, the platform toggles, the **Blur subtitles** toggle, and five more behavior toggles tucked under "Show advanced options" to keep the default view simple. Every control has a "?" tooltip explaining its effect. A footer links out to **Give Feedback**, the **Changelog**, and the **Website**, and shows the installed version.
 
 ### Support the Project
 
@@ -72,7 +72,7 @@ A **Support** button in the popup header (and in the website's navigation bar an
 
 ### Onboarding & Getting Started
 
-The first time you land on Netflix after installing, a centered overlay asks you to pick your translation language. On install, a getting-started page opens in a new tab walking through every feature.
+The first time you open a supported site (Netflix, YouTube or Prime Video) after installing, a centered overlay asks you to pick your translation language. It appears once: after you confirm, it is not shown again on any platform. On install, a getting-started page opens in a new tab walking through every feature.
 
 ### Privacy by Design
 
@@ -128,14 +128,19 @@ subtitles-translate-extension
 │   ├── index.html         Landing page
 │   ├── welcome.html       Getting-started page opened on install
 │   ├── privacy.html       Privacy policy
-│   ├── 404.html
+│   ├── 404.html           Not-found page
+│   ├── CNAME, .nojekyll   GitHub Pages configuration
+│   ├── robots.txt, sitemap.xml
 │   └── assets/
 │       ├── css/site.css            Single stylesheet for the whole site (dark theme tokens + components)
+│       ├── fonts/                  Self-hosted Poppins and Inter (WOFF2)
+│       ├── icons/                  SVG icon sprite and logo
 │       └── js/
 │           ├── config.js           All external links, defined once
 │           ├── layout.js           Shared navigation bar and footer, fills data-link hrefs
 │           ├── support-modal.js    Support dialog (Ko-fi, GitHub, Web Store review)
-│           └── feedback-widget.js  Floating feedback/bug-report widget
+│           ├── feedback-widget.js  Floating feedback/bug-report widget
+│           └── motion.js           Scroll and pointer effects (reveal, lens, story, spotlight)
 ├── env.js                 Sets self.DEV_MODE (logging flag); loaded first
 ├── settings.js            Shared chrome.storage.sync helpers + language list
 ├── platforms.js           Platform adapter (Netflix/YouTube/Prime Video): selectors, seek, language detection
@@ -146,7 +151,7 @@ subtitles-translate-extension
 ├── content.js             Entry point: subtitle discovery, onboarding, init + event wiring
 ├── netflix-bridge.js      Netflix-only MAIN-world script: reports whether captions are on to the content scripts
 ├── content.css            Styles for the subtitle overlay and dictionary popup
-├── background.js          Service worker: platform-aware player seek + Google Translate requests
+├── background.js          Service worker: platform-aware player seek, Google Translate requests, opens the welcome page on install
 ├── popup.html/css/js      Toolbar action popup with the settings controls and the support dialog
 ├── build.ps1              Packages the extension into a versioned zip for the Chrome Web Store
 ├── CHANGELOG.md           Version history

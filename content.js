@@ -381,6 +381,7 @@ document.addEventListener("keydown", onGlobalKeydown, { capture: true });
 
 document.addEventListener("pointerdown", (e) => { lastPointerTarget = e.target; }, { capture: true });
 document.addEventListener("mousemove", onPointerMove, { capture: true, passive: true });
+document.addEventListener("mousemove", scheduleCoveredClip, { capture: true, passive: true });
 document.addEventListener("pointerdown", onPressStart, { capture: true });
 for (const type of ["pointerup", "mouseup", "click"]) {
   document.addEventListener(type, onPressEnd, { capture: true });

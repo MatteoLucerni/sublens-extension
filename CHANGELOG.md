@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.24]
+
+### Fixed
+- Prime Video: with blur on, a line kept on screen at the end of a replay moves above the controls, instead of covering the progress bar and the buttons.
+- A line kept on screen at the end of a replay follows the player when it changes size.
+
 ## [1.6.23]
 
 ### Fixed

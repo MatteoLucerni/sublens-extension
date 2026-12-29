@@ -34,6 +34,20 @@ const PLAYER_SCRIPT = `
     },
     clear() {
       this.render([]);
+    },
+    captionDelay: 0,
+    playCues(cues) {
+      let shown = "";
+      const update = () => {
+        const time = this.video().currentTime - this.captionDelay;
+        const lines = cues.filter((cue) => time >= cue.start && time < cue.end).map((cue) => cue.text);
+        if (lines.join("|") !== shown) {
+          shown = lines.join("|");
+          this.render(lines);
+        }
+        requestAnimationFrame(update);
+      };
+      update();
     }
   };
 `;
@@ -64,7 +78,7 @@ const PLATFORM_PAGES = {
       `
       document.getElementById("movie_player").getOption = () => ({ languageCode: "en" });
       fake.render = (lines) => {
-        const root = document.getElementById("ytp-caption-window-container");
+        const root = fake.video().closest(".player").querySelector("#ytp-caption-window-container");
         root.replaceChildren();
         if (lines.length === 0) return;
         const win = document.createElement("div");

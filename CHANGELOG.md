@@ -13,6 +13,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A video resumed by hand while the pointer is on a subtitle, then paused by hand, no longer starts again when the pointer leaves a subtitle.
 - Closing the popup before the translation arrives no longer blocks the next resume or freezes the subtitle position.
 
+## [1.6.10]
+
+### Fixed
+- Left Arrow and the previous-subtitle button no longer get stuck on the same line after a replay: a line shown again at a slightly different time is recognized instead of being stored twice.
+- Left Arrow no longer skips back two lines after replaying a short line, because the line that follows a replay is always recorded.
+- YouTube: a replayed line starts at its beginning, and the video pauses with that line on screen instead of the next one.
+- Left Arrow replays the previous line even when its end is not known yet, instead of pausing at once, and restarts the line on screen when two lines overlap.
+- The pause at the end of a replayed line is cancelled when another video opens or the platform is turned off.
+
+## [1.6.9]
+
+### Fixed
+- YouTube: subtitles no longer vanish when the page holds more than one player, for example after opening a video from a channel page while its trailer plays, or in the video previews on the home page. The extension now takes the video and its captions from the same player, and native captions stay visible wherever the overlay cannot be shown.
+- YouTube: automatic captions no longer fall behind or disappear while words arrive quickly.
+- Turning a platform off right after a subtitle change no longer leaves a frozen subtitle on screen with the native one hidden.
+- A caption at the top of the video no longer moves off screen when another caption is shown at the bottom.
+
 ## [1.6.8]
 
 ### Added

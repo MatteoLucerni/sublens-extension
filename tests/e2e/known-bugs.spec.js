@@ -18,32 +18,6 @@ async function playLine(openPlayer, platform = "youtube", ...lines) {
   return player;
 }
 
-knownBug("B01: turning the platform off during a line change leaves no overlay", async ({ openPlayer, setSettings }) => {
-  const player = await playLine(openPlayer);
-  await player.page.waitForTimeout(500);
-  await player.show("Another line");
-  await setSettings({ youtubeEnabled: false });
-  await player.page.waitForTimeout(600);
-  expect(await player.overlays.count()).toBe(0);
-});
-
-knownBug("B10: turning the platform off cancels the pause of a replayed line", async ({ openPlayer, setSettings }) => {
-  const player = await playLine(openPlayer, "netflix");
-  const start = await player.time();
-  await player.playUntil(start + 1);
-  await player.clear();
-  await expect(player.overlays).toHaveCount(0);
-  await player.playUntil(start + 1.3);
-  await player.show("Second line");
-  await expect(player.overlays.first()).toBeVisible();
-  await player.page.keyboard.press("ArrowLeft");
-  await player.page.keyboard.press("ArrowLeft");
-  await expect.poll(player.time).toBeLessThan(start + 0.8);
-  await setSettings({ netflixEnabled: false });
-  await player.page.waitForTimeout(2500);
-  expect(await player.paused()).toBe(false);
-});
-
 knownBug("B21: a new line stays blurred while paused when reveal on pause is off", async ({ openPlayer, setSettings }) => {
   await setSettings({ subtitleBlurEnabled: true, autoRemoveBlurOnPause: false });
   const player = await openPlayer("youtube");

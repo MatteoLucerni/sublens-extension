@@ -7,6 +7,8 @@ function resetCueHistory() {
   cueIndex = -1;
   cueHistoryMediaKey = null;
   cueRestartable = false;
+  replayedCue = null;
+  clearPauseSchedule();
 }
 
 function getCueLastSeenTime(entry) {
@@ -24,29 +26,85 @@ function pruneStaleCues(now) {
   log("pruneStaleCues: dropped", stale, "stale cues");
 }
 
-function markCueEnded() {
-  const video = getVideo();
-  if (!video) return;
-  const entry = cueHistory[cueIndex];
-  if (!entry || entry.endTime != null) return;
-  if (video.seeking || video.currentTime - entry.time < CUE_MIN_DURATION_SEC) return;
-  entry.endTime = video.currentTime;
-  log("markCueEnded: endTime", entry.endTime, "for cue started at", entry.time);
-  if (!pauseOnCueEnd) return;
-  clearPauseSchedule();
-  video.pause();
-  log("markCueEnded: paused at end of restarted cue");
+function isAwaitingJumpLanding(video) {
+  if (!replayedCue || replayLanded) return false;
+  if (video.currentTime < replayFromTime) replayLanded = true;
+  return !replayLanded && performance.now() < cueJumpSeekUntil;
 }
 
-function recordCueStart() {
-  if (suppressHistoryCapture) {
-    suppressHistoryCapture = false;
-    clearTimeout(suppressHistoryCaptureTimer);
-    log("recordCueStart: suppressed (consumed)");
-    return;
-  }
+function noteCaptionChange(container, records) {
+  if (records.every((record) => record.type === "attributes")) return;
   const video = getVideo();
   if (!video) return;
+  const time = video.currentTime;
+  const lineContainers = getLineContainers(container);
+  const texts = new Set(lineContainers.map(getLineText));
+  for (const lineEl of lineContainers) {
+    if (!captionSeenTimes.has(lineEl)) captionSeenTimes.set(lineEl, time);
+  }
+  for (const line of activeLines) {
+    if (line.lineEl.isConnected || texts.has(line.lastText)) line.goneTime = null;
+    else line.goneTime ??= time;
+  }
+  if (!cueToPauseAtEnd) return;
+  const pauseLines = activeLines.filter((line) => line.cue === cueToPauseAtEnd);
+  if (pauseLines.length > 0 && pauseLines.every((line) => line.goneTime != null)) {
+    markCueEnded(cueToPauseAtEnd, time);
+  }
+}
+
+function getCaptionSeenTime(lineEls, fallbackTime) {
+  return Math.min(...lineEls.map((lineEl) => captionSeenTimes.get(lineEl) ?? fallbackTime));
+}
+
+function endCuesOfLines(endedLines, time) {
+  const endTimes = new Map();
+  for (const { cue, goneTime } of endedLines) {
+    if (!cue || activeLines.some((line) => line.cue === cue)) continue;
+    endTimes.set(cue, Math.max(endTimes.get(cue) ?? 0, goneTime ?? time));
+  }
+  for (const [cue, endTime] of endTimes) markCueEnded(cue, endTime);
+}
+
+function markCueEnded(entry = cueHistory[cueIndex], time = getVideo()?.currentTime) {
+  const video = getVideo();
+  if (!video || !entry || !cueHistory.includes(entry)) return;
+  if (entry.endTime != null && entry !== cueToPauseAtEnd) return;
+  if (video.seeking || isAwaitingJumpLanding(video)) return;
+  if (time > video.currentTime + CUE_HISTORY_EPSILON_SEC || time - entry.time < CUE_MIN_DURATION_SEC) return;
+  entry.endTime = time;
+  log("markCueEnded: endTime", entry.endTime, "for cue started at", entry.time);
+  if (entry !== cueToPauseAtEnd) return;
+  clearPauseSchedule();
+  video.pause();
+  if (PLATFORM.rewindToCueEnd) video.currentTime = Math.max(entry.time, time - getPauseMargin());
+  log("markCueEnded: paused at end of replayed cue");
+}
+
+function areCueTextsRelated(texts, otherTexts) {
+  return texts.some((text) =>
+    otherTexts.some((other) => text && other && (text.startsWith(other) || other.startsWith(text)))
+  );
+}
+
+function findKnownCueIndex(texts, time) {
+  let best = -1;
+  let bestDistance = Infinity;
+  cueHistory.forEach((entry, i) => {
+    const end = entry.endTime ?? cueHistory[i + 1]?.time ?? entry.time + CUE_MATCH_WINDOW_SEC;
+    if (time < entry.time - CUE_MATCH_WINDOW_SEC || time >= end - CUE_HISTORY_EPSILON_SEC) return;
+    const distance = Math.abs(entry.time - time);
+    if (distance >= bestDistance || !areCueTextsRelated(texts, entry.texts)) return;
+    best = i;
+    bestDistance = distance;
+  });
+  if (best !== -1) return best;
+  return cueHistory.findIndex((entry) => Math.abs(entry.time - time) < CUE_HISTORY_EPSILON_SEC);
+}
+
+function recordCueStart(texts = [], time = getVideo()?.currentTime) {
+  const video = getVideo();
+  if (!video) return null;
 
   const mediaKey = getCueMediaKey(video);
   if (cueHistoryMediaKey !== mediaKey) {
@@ -55,45 +113,68 @@ function recordCueStart() {
     cueHistoryMediaKey = mediaKey;
   }
 
-  const time = video.currentTime;
-  const knownIndex = cueHistory.findIndex(
-    (entry) => Math.abs(entry.time - time) < CUE_HISTORY_EPSILON_SEC
-  );
+  if (isAwaitingJumpLanding(video) || time > video.currentTime + CUE_HISTORY_EPSILON_SEC) {
+    log("recordCueStart: ignored, rendered before the last seek", time);
+    return null;
+  }
+
+  const knownIndex = findKnownCueIndex(texts, time);
+  if (replayedCue) {
+    const replayedIndex = cueHistory.indexOf(replayedCue);
+    if (knownIndex !== -1 && knownIndex <= replayedIndex) {
+      log("recordCueStart: replayed cue rendered again", time);
+      return cueHistory[knownIndex];
+    }
+    if (knownIndex === -1 && time < (replayedCue.endTime ?? replayedCue.time) - CUE_HISTORY_EPSILON_SEC) {
+      log("recordCueStart: rendered during the replay", time);
+      return replayedCue;
+    }
+    replayedCue = null;
+  }
+
   cueRestartable = true;
   if (knownIndex !== -1) {
     cueIndex = knownIndex;
+    cueHistory[knownIndex].endTime = null;
     log("recordCueStart: replaying known cue", time, "cueIndex", cueIndex);
-    return;
+    return cueHistory[knownIndex];
   }
 
-  cueHistory = cueHistory.filter((entry) => entry.time < time);
-  cueHistory.push({ time, endTime: null });
+  const entry = { time, endTime: null, texts };
+  cueHistory = cueHistory.slice(0, cueIndex + 1).filter((known) => known.time < time);
+  cueHistory.push(entry);
   cueIndex = cueHistory.length - 1;
   pruneStaleCues(time);
   log("recordCueStart: pushed", time, "cueIndex", cueIndex, "historyLength", cueHistory.length);
+  return entry;
 }
 
 function onVideoTimeUpdate(e) {
   lastKnownVideoTime = e.target.currentTime;
+  isAwaitingJumpLanding(e.target);
 }
 
 function onVideoSeeking(e) {
   const video = e.target;
   const previousTime = lastKnownVideoTime;
   lastKnownVideoTime = video.currentTime;
+  isAwaitingJumpLanding(video);
   if (performance.now() < cueJumpSeekUntil) return;
   if (Math.abs(video.currentTime - previousTime) < USER_SEEK_MIN_SEC) return;
   log("onVideoSeeking: external seek from", previousTime, "to", video.currentTime, "resetting history");
-  clearPauseSchedule();
   resetCueHistory();
 }
 
 function isPauseScheduled() {
-  return pauseScheduleTimer !== null || pauseScheduleCleanup !== null || pauseOnCueEnd;
+  return pauseScheduleTimer !== null || pauseScheduleCleanup !== null || cueToPauseAtEnd !== null;
+}
+
+function getPauseMargin() {
+  return PLATFORM.pauseBeforeCueSec ?? PAUSE_BEFORE_NEXT_CUE_SEC;
 }
 
 function clearPauseSchedule() {
-  pauseOnCueEnd = false;
+  cueToPauseAtEnd = null;
   if (pauseScheduleCleanup) {
     pauseScheduleCleanup();
     pauseScheduleCleanup = null;
@@ -106,7 +187,7 @@ function schedulePauseBeforeTime(endTime) {
   const video = getVideo();
   if (!video) return;
   clearPauseSchedule();
-  const margin = PLATFORM.pauseBeforeCueSec ?? PAUSE_BEFORE_NEXT_CUE_SEC;
+  const margin = getPauseMargin();
 
   let rafId = null;
   const check = () => {
@@ -186,9 +267,10 @@ async function jumpToPreviousCue() {
   cancelSelection();
   removePopup();
 
-  suppressHistoryCapture = true;
-  clearTimeout(suppressHistoryCaptureTimer);
-  suppressHistoryCaptureTimer = setTimeout(() => { suppressHistoryCapture = false; }, 2000);
+  clearPauseSchedule();
+  replayedCue = target;
+  replayFromTime = video.currentTime;
+  replayLanded = false;
 
   cueJumpSeekUntil = performance.now() + CUE_JUMP_SEEK_GRACE_MS;
   const timeMs = Math.max(0, Math.round(target.time * 1000));
@@ -205,12 +287,11 @@ async function jumpToPreviousCue() {
   video.play().catch((err) => log("jumpToPreviousCue: video.play() rejected", err));
   updateBackButton();
 
-  if (restart) {
-    clearPauseSchedule();
-    pauseOnCueEnd = true;
-  } else if (target.endTime != null) {
+  if (!cueHistory.includes(target)) return;
+  if (target.endTime != null) {
     schedulePauseBeforeTime(target.endTime);
   } else {
-    video.pause();
+    clearPauseSchedule();
+    cueToPauseAtEnd = target;
   }
 }

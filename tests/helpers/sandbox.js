@@ -29,7 +29,10 @@ function loadCues() {
     console,
     URL,
     location: { hostname: "www.youtube.com", pathname: "/watch" },
-    document: { querySelector: (selector) => (selector === "video" ? video : null) },
+    document: {
+      querySelector: (selector) => (selector === "video" ? video : null),
+      querySelectorAll: (selector) => (selector === "video" ? [video] : [])
+    },
     performance: { now: () => clock.now },
     setTimeout: () => 1,
     clearTimeout: () => {},
@@ -53,7 +56,6 @@ function loadCues() {
       isPauseScheduled, NSE_PLATFORMS, nseDetectPlatform, TOKEN_REGEX, LETTER_REGEX,
       CUE_HISTORY_MAX_AGE_SEC,
       setOnScreen(value) { activeLines = value ? [{}] : []; },
-      releaseSuppression() { suppressHistoryCapture = false; },
       state() { return { history: cueHistory.map((entry) => ({ ...entry })), index: cueIndex }; }
     };`;
   vm.runInContext(source.replace(/self\.DEV_MODE = true;?/, "self.DEV_MODE = false;") + bridge, context);

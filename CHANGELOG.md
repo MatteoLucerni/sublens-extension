@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.8]
+
+### Added
+- Automated tests in `tests/` (Playwright and fast-check). They load the real extension in Chromium on simulated Netflix, YouTube and Prime Video pages with simulated Google Translate responses, and also cover the cue history, word splitting and translation cache on their own. Known bugs that are not fixed yet are recorded as expected failures. The packaged extension does not include them, and its behavior does not change.
+
 ## [1.6.7]
 
 ### Changed

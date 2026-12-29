@@ -2,7 +2,7 @@
 
 ## What this is
 
-A Chrome MV3 extension for Netflix, YouTube and Amazon Prime Video: turns words into clickable translation/dictionary/pronunciation lookups, and can blur subtitles until revealed (off by default). Plain vanilla JS/CSS/HTML, with no build tool, bundler, or npm/Node project. Every file must stay directly loadable as an unpacked extension as-is.
+A Chrome MV3 extension for Netflix, YouTube and Amazon Prime Video: turns words into clickable translation/dictionary/pronunciation lookups, and can blur subtitles until revealed (off by default). Plain vanilla JS/CSS/HTML, with no build tool or bundler. Node is used only inside `tests/`, never by the extension. Every file must stay directly loadable as an unpacked extension as-is.
 
 ## Platforms
 
@@ -24,6 +24,11 @@ All platform-specific details live in `platforms.js`'s `PLATFORM` object. Keep n
 - `popup.html` / `popup.css` / `popup.js`: toolbar action popup with the settings controls. The header also holds a **Support** button (`#nse-support-button`) that opens the support dialog (`#nse-support-modal`, wired by `initSupportModal` in `popup.js`) with three external links: Ko-fi, the GitHub repository, and the Chrome Web Store reviews page.
 - `icons/`: icon16/32/48/128.png.
 - `build.ps1`: packages the extension into `dist/Sublens-<version>-<timestamp>.zip` for the Chrome Web Store, reading the file list from `manifest.json` (plus the local scripts and stylesheets referenced by `popup.html`) and forcing `self.DEV_MODE = false` in `env.js`.
+- `tests/`: automated tests, the only npm project in the repository (`package.json`, Playwright Test and fast-check). Never packaged, because `build.ps1` takes its file list from the manifest and `popup.html`.
+  - `helpers/pages.js`: simulated player pages for the three platforms, driven through `window.fake`. Update them when a platform changes the DOM that `platforms.js` relies on. `helpers/fixtures.js` loads the unpacked extension from the repository root and simulates every network request, so tests never reach the real sites. `helpers/sandbox.js` runs `cues.js` and `background.js` in a Node VM.
+  - `unit/`: cue history (including random event sequences), word splitting, translation requests and cache.
+  - `e2e/`: extension behavior per platform (`platforms.spec.js`), settings popup and onboarding (`popup.spec.js`), slow, blocked or restarted parts (`failures.spec.js`).
+  - `e2e/known-bugs.spec.js`: bugs not fixed yet, marked as expected failures. A fix makes its test report an unexpected pass: move the test to the matching file as a normal test in the same change. `SHOW_KNOWN_BUGS=1` shows the real failures.
 - `docs/`: static marketing/documentation site (landing `index.html`, `welcome.html`, `privacy.html`, `404.html`), published via GitHub Pages (deploy-from-branch `/docs`) on getsublens.com. Dark theme only, no build step, no CSS framework and no CDN dependencies. Maintenance rules:
   - **Styles**: everything lives in `docs/assets/css/site.css`, driven by the design tokens in its `:root` block (same `#38bdf8` accent as the popup). Do not add per-page `<style>` blocks or inline styles; reuse the existing components (`.btn` variants, `.section`/`.section-tight`, `.section-head`, `.eyebrow`, `.card`/`.card-row`/`.card-list`, `.bento`, `.spotlight`, `.steps`, `.faq-item`, `.cta-panel`, `.page`, `.prose`). Every animation sits inside `@media (prefers-reduced-motion: no-preference)` or is gated by the `has-motion` class, and scroll-driven CSS (`animation-timeline`) is only used inside `@supports` for optional extras.
   - **Fonts and icons**: Poppins 600/700 and Inter (variable) are self-hosted in `docs/assets/fonts/` (latin and latin-ext WOFF2, declared with `unicode-range` at the top of `site.css`). Icons come from the SVG sprite `docs/assets/icons/sprite.svg`, used as `<svg class="icon"><use href="assets/icons/sprite.svg#i-name" /></svg>`; add new icons there as `<symbol>`s.

@@ -1,0 +1,13 @@
+{
+  "name": "sublens-tests",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:unit": "playwright test --project=unit",
+    "test:e2e": "playwright test --project=e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "fast-check": "^4.0.0"
+  }
+}

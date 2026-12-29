@@ -115,6 +115,19 @@ This reads `manifest.json`, collects exactly the files the extension references 
 
 ---
 
+## Tests
+
+The tests load the unpacked extension in Chromium on simulated player pages, so they need no accounts and never contact the real sites. They require Node.js 20 or later.
+
+```
+cd tests
+npm install
+npx playwright install chromium
+npm test
+```
+
+---
+
 ## Project Structure
 
 ```
@@ -154,6 +167,7 @@ subtitles-translate-extension
 ├── background.js          Service worker: platform-aware player seek, Google Translate requests, opens the welcome page on install
 ├── popup.html/css/js      Toolbar action popup with the settings controls and the support dialog
 ├── build.ps1              Packages the extension into a versioned zip for the Chrome Web Store
+├── tests/                 Automated tests (Playwright), not part of the packaged extension
 ├── CHANGELOG.md           Version history
 ├── CLAUDE.md              Project instructions for Claude Code (architecture, conventions, versioning rules)
 ├── manifest.json          Extension manifest (MV3)

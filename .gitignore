@@ -4,6 +4,11 @@ dist/
 *.crx
 *.pem
 
+# Tests
+tests/node_modules/
+tests/test-results/
+tests/playwright-report/
+
 # OS junk files
 .DS_Store
 Thumbs.db

@@ -243,7 +243,7 @@ test("primevideo: Left plays the line again when the video was paused", async ({
     fake.video().addEventListener("seeking", () => fake.video().pause(), { once: true });
   });
   await pressLeft(player);
-  await expect.poll(player.paused).toBe(false);
+  await player.playUntil(2.4);
   await waitForPause(player);
   expect(await player.time()).toBeGreaterThan(3.3);
 });
@@ -314,5 +314,30 @@ for (const platform of PLATFORMS) {
     await pressLeft(player);
     expect(await player.time()).toBeGreaterThan(1.9);
     expect(await player.time()).toBeLessThan(2.5);
+  });
+}
+
+for (const [name, nextStart, pauses] of [["soon", 4.1, true], ["much later", 8, false]]) {
+  test(`netflix: a restarted line never drawn again ${pauses ? "pauses" : "does not pause"} when the next one comes ${name}`, async ({ openPlayer }) => {
+    const player = await startCues(openPlayer, "netflix", [
+      FIRST,
+      { start: 2.2, end: 3.5, text: "second line" },
+      { start: nextStart, end: nextStart + 3, text: "third line" }
+    ]);
+    await player.setRedrawDelay(1.6);
+    await player.playUntil(3);
+    await pressLeft(player);
+    await expect(player.words).toHaveText(["third", "line"], { timeout: 10000 });
+    await player.page.waitForTimeout(500);
+    expect(await player.paused()).toBe(pauses);
+    if (!pauses) return;
+    expect(await player.time()).toBeLessThan(4.5);
+    await player.setRedrawDelay(0);
+    await resume(player);
+    await player.playUntil(5);
+    await pressLeft(player);
+    expect(await player.time()).toBeGreaterThan(4);
+    await pressLeft(player);
+    expect(await player.time()).toBeLessThan(2.8);
   });
 }

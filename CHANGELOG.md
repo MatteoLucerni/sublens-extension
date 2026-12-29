@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.22]
+
+### Fixed
+- Netflix: replaying a short line with Left Arrow now pauses when the next line appears if Netflix does not draw the replayed one again, instead of playing on.
+
 ## [1.6.21]
 
 ### Fixed

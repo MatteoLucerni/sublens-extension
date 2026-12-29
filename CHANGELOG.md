@@ -14,6 +14,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Translation: a request that never completes now fails after 8 seconds instead of leaving the popup loading, and a temporary network or server error is retried once. Rate-limit responses are never retried.
 
+## [1.6.5]
+
+### Fixed
+- Performance: the subtitle container's HTML and text are no longer read on every subtitle update when logging is off. The cost was highest on Prime Video, where that container is the whole player.
+
+## [1.6.4]
+
+### Fixed
+- Left Arrow no longer jumps to a subtitle while the cursor is in an editable field such as the YouTube comment box, or while a dropdown is focused.
+- Left Arrow combined with Alt, Ctrl, Cmd or Shift is no longer intercepted, so browser shortcuts such as Alt+Left (page back) work while a subtitle can be replayed.
+
 ## [1.6.3]
 
 ### Added

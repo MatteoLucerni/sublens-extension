@@ -25,11 +25,11 @@
   filter: none !important;
 }
 
-html.nse-platform-youtube #ytp-caption-window-container:not([data-nse-native]) .ytp-caption-segment {
+html.nse-platform-youtube #ytp-caption-window-container:not([data-nse-native]) .ytp-caption-segment:not([data-nse-vertical] *):not(.caption-window:has(svg, img) *) {
   visibility: hidden !important;
 }
 
-html.nse-platform-primevideo .atvwebplayersdk-captions-text {
+html.nse-platform-primevideo .atvwebplayersdk-captions-text:not([data-nse-vertical]) {
   visibility: hidden !important;
 }
 
@@ -120,7 +120,11 @@ html.nse-platform-primevideo .nse-overlay {
   padding: 10px 14px;
   font-family: Arial, sans-serif;
   font-size: 14px;
-  max-width: 280px;
+  box-sizing: border-box;
+  max-width: 308px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 

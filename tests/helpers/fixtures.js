@@ -78,6 +78,8 @@ function createPlayer(page, config) {
     backButton: page.locator(".nse-back-btn"),
     show: (...lines) => page.evaluate((value) => fake.show(value), lines),
     clear: () => page.evaluate(() => fake.clear()),
+    playCues: (cues) => page.evaluate((value) => fake.playCues(value), cues),
+    setCaptionDelay: (seconds) => page.evaluate((value) => { fake.captionDelay = value; }, seconds),
     play: () => page.evaluate(() => fake.video().play()),
     pause: () => page.evaluate(() => fake.video().pause()),
     seek: (time) => page.evaluate((value) => { fake.video().currentTime = value; }, time),

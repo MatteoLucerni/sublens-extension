@@ -36,6 +36,7 @@ const LETTER_REGEX = /\p{L}/u;
 
 const SELECTION_DEBOUNCE_MS = 1200;
 const CUE_HISTORY_EPSILON_SEC = 0.05;
+const CUE_MATCH_WINDOW_SEC = 0.5;
 const PAUSE_BEFORE_NEXT_CUE_SEC = 0.05;
 const PAUSE_SCHEDULE_SAFETY_MS = 15000;
 const PAUSE_CONFIRM_USER_MS = 600;
@@ -75,11 +76,13 @@ let cueIndex = -1;
 let cueHistoryMediaKey = null;
 let cueJumpSeekUntil = 0;
 let lastKnownVideoTime = 0;
-let suppressHistoryCapture = false;
-let suppressHistoryCaptureTimer = null;
+let captionSeenTimes = new WeakMap();
+let replayedCue = null;
+let replayFromTime = 0;
+let replayLanded = false;
 let pauseScheduleCleanup = null;
 let pauseScheduleTimer = null;
-let pauseOnCueEnd = false;
+let cueToPauseAtEnd = null;
 let cueRestartable = false;
 let backButton = null;
 

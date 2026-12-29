@@ -136,7 +136,10 @@ function watchContainer(container) {
     processTimer = setTimeout(() => processSubtitle(container), debounceMs);
   };
 
-  subtitleObserver = new MutationObserver(scheduleProcess);
+  subtitleObserver = new MutationObserver((records) => {
+    if (debounceMs > 0) noteCaptionChange(container, records);
+    scheduleProcess();
+  });
   subtitleObserver.observe(container, {
     childList: true,
     subtree: true,

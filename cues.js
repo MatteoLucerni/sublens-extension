@@ -136,6 +136,12 @@ function isLateReplayRedraw(texts) {
   return areCueTextsRelated(texts, replayedCue.texts);
 }
 
+function findPreRollCue(texts, time, replayedIndex) {
+  if (time >= replayedCue.time + CUE_MATCH_WINDOW_SEC) return null;
+  if (areCueTextsRelated(texts, replayedCue.texts)) return null;
+  return cueHistory.slice(0, replayedIndex).reverse().find((entry) => areCueTextsRelated(texts, entry.texts)) ?? null;
+}
+
 function recordCueStart(texts = [], time = getVideo()?.currentTime) {
   const video = getVideo();
   if (!video) return null;
@@ -155,6 +161,11 @@ function recordCueStart(texts = [], time = getVideo()?.currentTime) {
   const knownIndex = findKnownCueIndex(texts, time);
   if (replayedCue) {
     const replayedIndex = cueHistory.indexOf(replayedCue);
+    const preRollCue = findPreRollCue(texts, time, replayedIndex);
+    if (preRollCue) {
+      log("recordCueStart: earlier cue rendered before the replayed one", time);
+      return preRollCue;
+    }
     if (knownIndex !== -1 && knownIndex <= replayedIndex) {
       log("recordCueStart: replayed cue rendered again", time);
       return cueHistory[knownIndex];

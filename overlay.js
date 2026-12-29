@@ -366,20 +366,39 @@ function layoutOverlays() {
     entry.line.nativeSignature = entry.signature;
     syncNativeVisibility(entry.line);
   }
-  clipOverlaysUnderHeader();
+  clipCoveredOverlays();
   if (followsFrame) repositionOpenPopup();
 }
 
-function clipOverlaysUnderHeader() {
-  if (!PLATFORM.pageHeaderSelector) return;
-  const header = document.fullscreenElement ? null : document.querySelector(PLATFORM.pageHeaderSelector);
-  const headerRect = header?.getBoundingClientRect();
-  const headerBottom = headerRect?.height > 0 ? headerRect.bottom : 0;
+function getCoveringRects() {
+  const root = document.fullscreenElement ?? document;
+  return Array.from(root.querySelectorAll(PLATFORM.coveringSelectors.join(",")))
+    .map((el) => el.getBoundingClientRect())
+    .filter((rect) => rect.width > 0 && rect.height > 0);
+}
+
+function getUncoveredClipPath(rect, coveringRects) {
+  const holes = coveringRects.filter(
+    (cover) =>
+      cover.left < rect.right && cover.right > rect.left && cover.top < rect.bottom && cover.bottom > rect.top
+  );
+  if (holes.length === 0) return "";
+  const box = (left, top, right, bottom) => `M${left} ${top}H${right}V${bottom}H${left}Z`;
+  const spread = CLIP_SPREAD_PX;
+  const outer = box(-spread, -spread, rect.width + spread, rect.height + spread);
+  const inner = holes.map((cover) =>
+    box(cover.left - rect.left, cover.top - rect.top, cover.right - rect.left, cover.bottom - rect.top)
+  );
+  return `path(evenodd, "${outer}${inner.join("")}")`;
+}
+
+function clipCoveredOverlays() {
+  if (!PLATFORM.coveringSelectors) return;
+  const coveringRects = getCoveringRects();
   const elements = activeLines.map((line) => line.overlay);
   if (backButton) elements.push(backButton);
   for (const el of elements) {
-    const covered = headerBottom - el.getBoundingClientRect().top;
-    el.style.clipPath = headerBottom > 0 && covered > 0 ? `inset(${covered}px -100px -100px -100px)` : "";
+    el.style.clipPath = getUncoveredClipPath(el.getBoundingClientRect(), coveringRects);
   }
 }
 
@@ -435,17 +454,57 @@ function buildTokens(text) {
   });
 }
 
+function updateOverlayText(overlay, text) {
+  const tokens = buildTokens(text);
+  const nodes = [...overlay.childNodes];
+  let kept = 0;
+  while (kept < tokens.length && nodes[kept]?.textContent === tokens[kept].textContent) {
+    if (tokens[kept] instanceof Element) nodes[kept].dataset.word = tokens[kept].dataset.word;
+    kept++;
+  }
+  for (const node of nodes.slice(kept)) node.remove();
+  overlay.append(...tokens.slice(kept));
+}
+
+function isRevealedByPause() {
+  return settings.autoRemoveBlurOnPause && !!getVideo()?.paused;
+}
+
+function pauseForHover() {
+  stillHoverOrigin = null;
+  if (settings.autoPauseOnHover) pauseForInteraction();
+}
+
+function onSubtitlePointerEnter(e) {
+  stillHoverOrigin = null;
+  if (lastPointer && (lastPointer.x !== e.clientX || lastPointer.y !== e.clientY)) {
+    pauseForHover();
+    return;
+  }
+  stillHoverOrigin = { x: e.clientX, y: e.clientY };
+}
+
+function onPointerMove(e) {
+  const isFirstMove = !lastPointer;
+  lastPointer = { x: e.clientX, y: e.clientY };
+  if (!stillHoverOrigin) return;
+  const distance = Math.hypot(e.clientX - stillHoverOrigin.x, e.clientY - stillHoverOrigin.y);
+  if (isFirstMove && isSubtitleHoverTarget(e.target)) pauseForHover();
+  else if (!isInsideOverlay(e.target)) stillHoverOrigin = null;
+  else if (distance >= HOVER_MOVE_MIN_PX) pauseForHover();
+}
+
 function createOverlay(lineEl) {
   log("creating overlay for line", lineEl);
   const overlay = document.createElement("div");
   overlay.className = "nse-overlay nse-unplaced";
   copyComputedStyles(overlay, findStyleSource(lineEl));
 
-  overlay.addEventListener("mouseenter", () => {
+  overlay.addEventListener("mouseenter", (e) => {
     overlay.dataset.hovered = "true";
     overlay.classList.add("revealed");
     syncBackButtonReveal();
-    if (settings.autoPauseOnHover) pauseForInteraction();
+    onSubtitlePointerEnter(e);
   });
 
   overlay.addEventListener("mouseleave", (e) => {
@@ -455,8 +514,11 @@ function createOverlay(lineEl) {
 
   overlay.addEventListener("mousedown", onWordMouseDown);
   overlay.addEventListener("click", onWordClick);
+  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick"]) {
+    overlay.addEventListener(type, stopOverlayPress);
+  }
 
-  if (isPopupOpen() || isBackButtonHovered() || getVideo()?.paused) overlay.classList.add("revealed");
+  if (isPopupOpen() || isBackButtonHovered() || isRevealedByPause()) overlay.classList.add("revealed");
 
   getAppendTarget().appendChild(overlay);
   return overlay;
@@ -494,7 +556,7 @@ function reconcileLines(lineContainers) {
       line.lineEl = lineEl;
       line.goneTime = null;
       if (line.lastText !== text) {
-        line.overlay.replaceChildren(...buildTokens(text));
+        updateOverlayText(line.overlay, text);
         line.lastText = text;
         textChanged = true;
         if (PLATFORM.cueBoundaryOnTextChange) {
@@ -508,7 +570,7 @@ function reconcileLines(lineContainers) {
       log("reconcileLines: new/changed text", JSON.stringify(text));
       hasNewCue = true;
       const overlay = createOverlay(lineEl);
-      overlay.replaceChildren(...buildTokens(text));
+      updateOverlayText(overlay, text);
       const line = { lineEl, overlay, lastText: text, cue: null, goneTime: null };
       newActiveLines.push(line);
       startedLines.push(line);
@@ -582,10 +644,10 @@ function createBackButton() {
     stopPlayerEvent(e);
     jumpToPreviousCue();
   });
-  button.addEventListener("mouseenter", () => {
+  button.addEventListener("mouseenter", (e) => {
     button.dataset.hovered = "true";
     revealAllOverlays();
-    if (settings.autoPauseOnHover) pauseForInteraction();
+    onSubtitlePointerEnter(e);
   });
   button.addEventListener("mouseleave", (e) => {
     delete button.dataset.hovered;
@@ -607,7 +669,7 @@ function endSubtitleHover(e) {
   if (isSubtitleHoverTarget(e.relatedTarget)) return;
   if (isInteractionLocked()) return;
   releaseInteraction();
-  if (!getVideo()?.paused) blurUnheldOverlays();
+  if (!isRevealedByPause()) blurUnheldOverlays();
   syncBackButtonReveal();
 }
 

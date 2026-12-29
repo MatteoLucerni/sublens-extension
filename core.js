@@ -24,6 +24,7 @@ const ONBOARDING_BLOCKED_EVENTS = [
   "keydown",
   "keyup"
 ];
+const CLIP_SPREAD_PX = 5000;
 const FRAME_CLIP_MAX_DEPTH = 12;
 const NATIVE_ALIGN_TOLERANCE_PX = 4;
 const BLUR_RATIO = 0.24;
@@ -54,6 +55,7 @@ const PAUSE_BEFORE_NEXT_CUE_SEC = 0.05;
 const PAUSE_RECHECK_MIN_MS = 250;
 const PAUSE_CONFIRM_USER_MS = 600;
 const IDLE_RELEASE_DELAY_MS = 150;
+const HOVER_MOVE_MIN_PX = 4;
 const CUE_HISTORY_MAX_AGE_SEC = 30;
 const CUE_JUMP_SEEK_GRACE_MS = 3000;
 const USER_SEEK_MIN_SEC = 1;
@@ -79,6 +81,9 @@ let extensionPaused = false;
 let wasPlayingBeforePause = false;
 let interactionMediaKey = null;
 let idleReleaseTimer = null;
+let lastPointer = null;
+let stillHoverOrigin = null;
+let overlayPress = false;
 let selectionStart = null;
 let selectionEnd = null;
 let selectionTimer = null;

@@ -296,3 +296,23 @@ test("B29: two identical Netflix lines with a short gap are separate subtitles",
   await pressLeft(player);
   expect(await player.time()).toBeLessThan(1.2);
 });
+
+for (const platform of PLATFORMS) {
+  test(`${platform}: a replayed line drawn late, after the previous one, plays to its end`, async ({ openPlayer }) => {
+    const player = await startCues(openPlayer, platform, BACK_TO_BACK);
+    await player.playUntil(2.8);
+    await player.setCaptionDelay(0.3);
+    await pressLeft(player);
+    await player.page.waitForTimeout(1000);
+    expect(await player.paused()).toBe(false);
+    await waitForPause(player);
+    expect(await player.time()).toBeGreaterThan(3.3);
+    await resume(player);
+    await player.playUntil(4.8);
+    await pressLeft(player);
+    expect(await player.time()).toBeGreaterThan(3.4);
+    await pressLeft(player);
+    expect(await player.time()).toBeGreaterThan(1.9);
+    expect(await player.time()).toBeLessThan(2.5);
+  });
+}

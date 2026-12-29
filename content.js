@@ -280,7 +280,7 @@ function onLayoutTick() {
   syncActivePlayer();
   checkOverlayLayout();
   updateNativeCaptions();
-  clipOverlaysUnderHeader();
+  clipCoveredOverlays();
 }
 
 function isCurrentPlatformEnabled() {
@@ -380,10 +380,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
 document.addEventListener("keydown", onGlobalKeydown, { capture: true });
 
 document.addEventListener("pointerdown", (e) => { lastPointerTarget = e.target; }, { capture: true });
+document.addEventListener("mousemove", onPointerMove, { capture: true, passive: true });
+document.addEventListener("pointerdown", onPressStart, { capture: true });
+for (const type of ["pointerup", "mouseup", "click"]) {
+  document.addEventListener(type, onPressEnd, { capture: true });
+}
 
 window.addEventListener("resize", repositionAllOverlays);
 
-window.addEventListener("scroll", clipOverlaysUnderHeader, { passive: true });
+window.addEventListener("scroll", clipCoveredOverlays, { passive: true });
 
 document.addEventListener("fullscreenchange", () => {
   log("fullscreenchange", document.fullscreenElement);
@@ -397,6 +402,9 @@ document.addEventListener("fullscreenchange", () => {
 window.addEventListener("yt-navigate-finish", () => {
   log("yt-navigate-finish", location.href);
   if (!nseStarted) return;
+  removePopupElement();
+  cancelSelection();
+  releaseInteractionWhenIdle();
   removeAllOverlays();
   resetCueHistory();
   syncSubtitleContainer();

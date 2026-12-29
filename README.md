@@ -48,7 +48,7 @@ Press the **Left Arrow** key while a subtitle is on screen to restart that line 
 
 ### Stable Overlay Positioning
 
-Overlays follow the position and alignment (left, center or right) of the native captions' text, kept inside the video (long lines shrink to fit), stacked without overlaps, and re-laid out automatically after fullscreen, window resize or YouTube theater mode. While you hover a subtitle, select words or read the translation popup, the overlay never moves under your cursor.
+Overlays follow the position and alignment (left, center or right) of the native captions' text, kept inside the video (long lines shrink to fit), stacked without overlaps (a caption shown at the top of the video stays there), and re-laid out automatically after fullscreen, window resize or YouTube theater mode. While you hover a subtitle, select words or read the translation popup, the overlay never moves under your cursor.
 
 ### Language Selection
 

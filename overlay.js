@@ -98,8 +98,9 @@ function toDocumentRect(rect) {
 }
 
 function findControlsElement() {
+  const root = getActivePlayer() ?? document;
   for (const selector of CONTROLS_SELECTOR_CHAIN) {
-    const el = document.querySelector(selector);
+    const el = root.querySelector(selector);
     if (el) return el;
   }
   return null;
@@ -229,6 +230,33 @@ function applyOverlayFont(overlay, lineEl, maxWidth) {
   return overlay.offsetWidth;
 }
 
+function syncNativeVisibility(line) {
+  const placed = !line.overlay.classList.contains("nse-unplaced");
+  line.lineEl.style.visibility = placed ? "hidden" : "";
+}
+
+function updateNativeCaptions() {
+  if (!PLATFORM.playerFrameSelector) return;
+  const active = findCanonicalContainer();
+  const unplaced =
+    activeLines.length > 0 && activeLines.every((line) => line.overlay.classList.contains("nse-unplaced"));
+  for (const container of document.querySelectorAll(SELECTOR_CHAIN.join(","))) {
+    container.toggleAttribute("data-nse-native", container !== active || unplaced);
+  }
+}
+
+function getBottomGroupStart(entries, bandTop) {
+  let start = entries.length;
+  while (start > 0) {
+    const entry = entries[start - 1];
+    const below = entries[start];
+    const attached = below && below.rect.top - entry.rect.bottom <= entry.rect.height;
+    if (entry.rect.bottom < bandTop && !attached) break;
+    start--;
+  }
+  return start;
+}
+
 function layoutOverlays() {
   if (activeLines.length === 0) {
     layoutPending = false;
@@ -274,7 +302,9 @@ function layoutOverlays() {
 
   const nativeBottom = Math.max(...entries.map((entry) => entry.rect.bottom));
   const pinnedBottom = frame.bottom - getControlsReservedHeight(frame);
-  const inBottomBand = nativeBottom >= frame.top + frame.height * BOTTOM_BAND_RATIO;
+  const bandTop = frame.top + frame.height * BOTTOM_BAND_RATIO;
+  const inBottomBand = nativeBottom >= bandTop;
+  const bottomGroupStart = getBottomGroupStart(entries, bandTop);
   let anchorBottom = Math.min(nativeBottom, pinnedBottom);
   if (!pinned) anchorBottom = Math.min(nativeBottom, frame.bottom);
   else if (PLATFORM.snapToBottomBand && inBottomBand) anchorBottom = pinnedBottom;
@@ -284,9 +314,15 @@ function layoutOverlays() {
     const entry = entries[i];
     const below = entries[i + 1];
     const adjacent = below && below.rect.top - entry.rect.bottom <= LINE_ADJACENT_GAP_PX;
-    const bottom = adjacent
-      ? upperLimit
-      : Math.min(anchorBottom - (nativeBottom - entry.rect.bottom), upperLimit);
+    const shift = i >= bottomGroupStart ? nativeBottom - anchorBottom : 0;
+    entry.bottom = adjacent ? upperLimit : Math.min(entry.rect.bottom - shift, upperLimit);
+    upperLimit = entry.bottom - entry.height;
+  }
+
+  let lowerLimit = frame.top;
+  for (const entry of entries) {
+    const bottom = Math.max(entry.bottom, lowerLimit + entry.height);
+    lowerLimit = bottom;
     let preferredLeft = entry.rect.left + entry.rect.width / 2 - entry.width / 2;
     if (entry.align === "left") preferredLeft = entry.rect.left;
     else if (entry.align === "right") preferredLeft = entry.rect.right - entry.width;
@@ -302,7 +338,7 @@ function layoutOverlays() {
     overlay.style.transform = "translateY(-100%)";
     overlay.classList.remove("nse-unplaced");
     entry.line.nativeSignature = entry.signature;
-    upperLimit = bottom - entry.height;
+    syncNativeVisibility(entry.line);
   }
 }
 
@@ -386,7 +422,6 @@ function reconcileLines(lineContainers) {
       usedOldIndexes.add(matchIndex);
       const line = activeLines[matchIndex];
       line.lineEl = lineEl;
-      lineEl.style.visibility = "hidden";
       if (line.lastText !== text) {
         line.overlay.replaceChildren(...buildTokens(text));
         line.lastText = text;
@@ -398,7 +433,6 @@ function reconcileLines(lineContainers) {
       hasNewCue = true;
       const overlay = createOverlay(lineEl);
       overlay.replaceChildren(...buildTokens(text));
-      lineEl.style.visibility = "hidden";
       newActiveLines.push({ lineEl, overlay, lastText: text });
     }
   }
@@ -414,6 +448,7 @@ function reconcileLines(lineContainers) {
   const layoutChanged = hasNewCue || hasRemovedCue || textChanged;
   const settling = performance.now() < layoutSettleUntil;
   if (!PLATFORM.repositionOnlyOnChange || layoutChanged || settling || hasNativeGeometryChanged()) layoutOverlays();
+  for (const line of activeLines) syncNativeVisibility(line);
 
   const textBoundary = !!PLATFORM.cueBoundaryOnTextChange && textChanged;
   if (hasRemovedCue || textBoundary) markCueEnded();

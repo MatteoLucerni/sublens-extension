@@ -1,3 +1,19 @@
+function selectLargestVideo() {
+  const videos = document.querySelectorAll("video");
+  if (videos.length <= 1) return videos[0] ?? null;
+  let best = null;
+  let bestArea = -1;
+  for (const video of videos) {
+    const rect = video.getBoundingClientRect();
+    const area = rect.width * rect.height;
+    if (area > bestArea) {
+      bestArea = area;
+      best = video;
+    }
+  }
+  return best;
+}
+
 const NSE_PLATFORMS = {
   netflix: {
     name: "netflix",
@@ -33,12 +49,14 @@ const NSE_PLATFORMS = {
     repositionOnlyOnChange: true,
     snapToBottomBand: true,
     controlsGapRatio: 0.03,
-    playerFrameSelector: "#movie_player",
+    playerFrameSelector: "#movie_player, .html5-video-player",
+    selectVideo: selectLargestVideo,
     usesImageSubtitleGuard: false,
     allowContainerTextFallback: false,
     allowStructuralFallback: false,
     isIgnoredLine: (lineEl) => !!lineEl.closest(".caption-window")?.querySelector("svg, img"),
     processDebounceMs: 180,
+    processMaxWaitMs: 250,
     areCaptionsEnabled: () => {
       const button = document.querySelector("#movie_player .ytp-subtitles-button");
       if (!button) return true;
@@ -76,19 +94,7 @@ const NSE_PLATFORMS = {
     },
     processDebounceMs: 0,
     cleanLineText: (text) => text,
-    selectVideo: () => {
-      let best = null;
-      let bestArea = -1;
-      for (const video of document.querySelectorAll("video")) {
-        const rect = video.getBoundingClientRect();
-        const area = rect.width * rect.height;
-        if (area > bestArea) {
-          bestArea = area;
-          best = video;
-        }
-      }
-      return best;
-    }
+    selectVideo: selectLargestVideo
   }
 };
 

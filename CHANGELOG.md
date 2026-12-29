@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.9]
+
+### Fixed
+- YouTube: subtitles no longer vanish when the page holds more than one player, for example after opening a video from a channel page while its trailer plays, or in the video previews on the home page. The extension now takes the video and its captions from the same player, and native captions stay visible wherever the overlay cannot be shown.
+- YouTube: automatic captions no longer fall behind or disappear while words arrive quickly.
+- Turning a platform off right after a subtitle change no longer leaves a frozen subtitle on screen with the native one hidden.
+- A caption at the top of the video no longer moves off screen when another caption is shown at the bottom.
+
 ## [1.6.8]
 
 ### Added

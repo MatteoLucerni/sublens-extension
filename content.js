@@ -1,6 +1,8 @@
 let nseStarted = false;
 let subtitleObserver = null;
+let processTimer = null;
 let containerWatchdog = null;
+let containerSyncTimer = null;
 let videoResizeObserver = null;
 let observedVideo = null;
 
@@ -23,8 +25,9 @@ async function seekPlayer(timeMs) {
 }
 
 function findCanonicalContainer() {
+  const root = getActivePlayer() ?? document;
   for (const selector of SELECTOR_CHAIN) {
-    const el = document.querySelector(selector);
+    const el = root.querySelector(selector);
     if (el) return el;
   }
   return null;
@@ -126,14 +129,21 @@ function watchContainer(container) {
   currentContainer = container;
 
   const debounceMs = PLATFORM.processDebounceMs;
-  let processTimer = null;
+  const maxWaitMs = PLATFORM.processMaxWaitMs ?? Infinity;
+  let firstChangeAt = 0;
   const scheduleProcess = () => {
     if (debounceMs <= 0) {
       processSubtitle(container);
       return;
     }
+    const now = performance.now();
+    if (processTimer === null) firstChangeAt = now;
     clearTimeout(processTimer);
-    processTimer = setTimeout(() => processSubtitle(container), debounceMs);
+    const delay = Math.max(0, Math.min(debounceMs, firstChangeAt + maxWaitMs - now));
+    processTimer = setTimeout(() => {
+      processTimer = null;
+      processSubtitle(container);
+    }, delay);
   };
 
   subtitleObserver = new MutationObserver(scheduleProcess);
@@ -146,6 +156,14 @@ function watchContainer(container) {
   });
   processSubtitle(container);
   observeVideoResize();
+}
+
+function detachSubtitleObserver() {
+  clearTimeout(processTimer);
+  processTimer = null;
+  if (!subtitleObserver) return;
+  subtitleObserver.disconnect();
+  subtitleObserver = null;
 }
 
 function observeVideoResize() {
@@ -235,10 +253,7 @@ async function showOnboardingIfFirstRun() {
 function syncSubtitleContainer() {
   const found = findCanonicalContainer();
   if (!found) {
-    if (subtitleObserver) {
-      subtitleObserver.disconnect();
-      subtitleObserver = null;
-    }
+    detachSubtitleObserver();
     if (currentContainer || activeLines.length > 0) {
       removeAllOverlays();
       currentContainer = null;
@@ -249,10 +264,7 @@ function syncSubtitleContainer() {
   if (found === currentContainer && subtitleObserver) return;
 
   log("syncSubtitleContainer: (re)attaching to current container", found);
-  if (subtitleObserver) {
-    subtitleObserver.disconnect();
-    subtitleObserver = null;
-  }
+  detachSubtitleObserver();
   if (currentContainer && currentContainer !== found) {
     removeAllOverlays();
     resetCueHistory();
@@ -266,16 +278,27 @@ function init() {
   if (existing) watchContainer(existing);
 
   if (!containerWatchdog) {
-    let syncTimer = null;
     containerWatchdog = new MutationObserver(() => {
-      if (syncTimer) return;
-      syncTimer = setTimeout(() => {
-        syncTimer = null;
+      if (containerSyncTimer) return;
+      containerSyncTimer = setTimeout(() => {
+        containerSyncTimer = null;
         syncSubtitleContainer();
       }, 200);
     });
     containerWatchdog.observe(document.body, { childList: true, subtree: true });
   }
+}
+
+function syncActivePlayer() {
+  if (!PLATFORM.playerFrameSelector || getVideo() === observedVideo) return;
+  observeVideoResize();
+  syncSubtitleContainer();
+}
+
+function onLayoutTick() {
+  syncActivePlayer();
+  checkOverlayLayout();
+  updateNativeCaptions();
 }
 
 function isCurrentPlatformEnabled() {
@@ -288,7 +311,7 @@ function startExtension() {
   if (nseStarted) return;
   nseStarted = true;
   log("startExtension");
-  if (!layoutWatchTimer) layoutWatchTimer = setInterval(checkOverlayLayout, LAYOUT_CHECK_INTERVAL_MS);
+  if (!layoutWatchTimer) layoutWatchTimer = setInterval(onLayoutTick, LAYOUT_CHECK_INTERVAL_MS);
   init();
   showOnboardingIfFirstRun();
 }
@@ -297,14 +320,14 @@ function stopExtension() {
   if (!nseStarted) return;
   nseStarted = false;
   log("stopExtension");
-  if (subtitleObserver) {
-    subtitleObserver.disconnect();
-    subtitleObserver = null;
-  }
+  detachSubtitleObserver();
+  clearTimeout(containerSyncTimer);
+  containerSyncTimer = null;
   if (containerWatchdog) {
     containerWatchdog.disconnect();
     containerWatchdog = null;
   }
+  currentContainer = null;
   teardownVideo();
   clearInterval(layoutWatchTimer);
   layoutWatchTimer = null;
@@ -312,7 +335,6 @@ function stopExtension() {
   removePopup();
   removeAllOverlays();
   document.getElementById("nse-onboard")?.remove();
-  currentContainer = null;
   resetCueHistory();
 }
 

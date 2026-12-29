@@ -68,7 +68,7 @@ for (const platform of PLATFORMS) {
       const player = await openPlayer(platform);
       await player.page.mouse.move(...AWAY);
       await player.playCues([
-        { start: 0.5, end: 1.5, text: "first line" },
+        { start: 0.5, end: 1, text: "first line" },
         { start: 1.5, end: 4, text: "second line" }
       ]);
       await player.play();

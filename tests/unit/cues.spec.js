@@ -125,3 +125,17 @@ test("records two identical consecutive lines as separate subtitles", () => {
   }
   expect(env.api.state().history.map((entry) => entry.time)).toEqual([1, 2]);
 });
+
+test("a line identical to the restarted one is a new subtitle", async () => {
+  const env = loadCues();
+  env.video.currentTime = 1;
+  env.api.setOnScreen(true);
+  env.api.recordCueStart(["Yes."]);
+  env.video.currentTime = 1.8;
+  await env.api.jumpToPreviousCue();
+  env.api.onVideoTimeUpdate({ target: env.video });
+  endCue(env, 2);
+  env.video.currentTime = 2.1;
+  env.api.recordCueStart(["Yes."]);
+  expect(env.api.state().history.map((entry) => entry.time)).toEqual([1, 2.1]);
+});

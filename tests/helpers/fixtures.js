@@ -79,6 +79,7 @@ function createPlayer(page, config) {
     show: (...lines) => page.evaluate((value) => fake.show(value), lines),
     clear: () => page.evaluate(() => fake.clear()),
     playCues: (cues) => page.evaluate((value) => fake.playCues(value), cues),
+    rewriteLines: () => page.evaluate(() => { fake.rewriteLines = true; }),
     setRedrawDelay: (seconds) => page.evaluate((value) => { fake.redrawDelay = value; }, seconds),
     setCaptionDelay: (seconds) => page.evaluate((value) => { fake.captionDelay = value; }, seconds),
     play: () => page.evaluate(() => fake.video().play()),

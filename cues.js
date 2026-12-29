@@ -34,18 +34,35 @@ function isAwaitingJumpLanding(video) {
   return !replayLanded && performance.now() < cueJumpSeekUntil;
 }
 
+function isCaptionGrowth(oldText, text) {
+  if (!oldText.trim()) return false;
+  let common = 0;
+  while (common < oldText.length && oldText[common] === text[common]) common++;
+  return common >= oldText.length * CAPTION_GROWTH_MIN_RATIO;
+}
+
+function isSameCaptionLine(line, text) {
+  if (!PLATFORM.rewritesCaptionLines || isCaptionGrowth(line.lastText, text)) return true;
+  return replayedCue !== null && line.cue === replayedCue && !!text.trim() && line.lastText.startsWith(text);
+}
+
 function noteCaptionChange(container, records) {
   if (records.every((record) => record.type === "attributes")) return;
   const video = getVideo();
   if (!video) return;
   const time = video.currentTime;
   const lineContainers = getLineContainers(container);
-  const texts = new Set(lineContainers.map(getLineText));
-  for (const lineEl of lineContainers) {
-    if (!captionSeenTimes.has(lineEl)) captionSeenTimes.set(lineEl, time);
+  const texts = new Map(lineContainers.map((lineEl) => [lineEl, getLineText(lineEl)]));
+  for (const [lineEl, text] of texts) {
+    const seen = captionSeenTimes.get(lineEl);
+    const sameLine = seen && (!PLATFORM.rewritesCaptionLines || isCaptionGrowth(seen.text, text));
+    captionSeenTimes.set(lineEl, { time: sameLine ? seen.time : time, text });
   }
+  const shownTexts = new Set(texts.values());
   for (const line of activeLines) {
-    if (line.lineEl.isConnected || texts.has(line.lastText)) line.goneTime = null;
+    const text = texts.get(line.lineEl);
+    const kept = line.lineEl.isConnected && (text === undefined || isSameCaptionLine(line, text));
+    if (kept || shownTexts.has(line.lastText)) line.goneTime = null;
     else line.goneTime ??= time;
   }
   if (!cueToPauseAtEnd) return;
@@ -56,7 +73,7 @@ function noteCaptionChange(container, records) {
 }
 
 function getCaptionSeenTime(lineEls, fallbackTime) {
-  return Math.min(...lineEls.map((lineEl) => captionSeenTimes.get(lineEl) ?? fallbackTime));
+  return Math.min(...lineEls.map((lineEl) => captionSeenTimes.get(lineEl)?.time ?? fallbackTime));
 }
 
 function endCuesOfLines(endedLines, time) {

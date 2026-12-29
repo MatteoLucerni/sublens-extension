@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.10]
+
+### Fixed
+- Left Arrow and the previous-subtitle button no longer get stuck on the same line after a replay: a line shown again at a slightly different time is recognized instead of being stored twice.
+- Left Arrow no longer skips back two lines after replaying a short line, because the line that follows a replay is always recorded.
+- YouTube: a replayed line starts at its beginning, and the video pauses with that line on screen instead of the next one.
+- Left Arrow replays the previous line even when its end is not known yet, instead of pausing at once, and restarts the line on screen when two lines overlap.
+- The pause at the end of a replayed line is cancelled when another video opens or the platform is turned off.
+
 ## [1.6.9]
 
 ### Fixed

@@ -34,6 +34,20 @@ const PLAYER_SCRIPT = `
     },
     clear() {
       this.render([]);
+    },
+    captionDelay: 0,
+    playCues(cues) {
+      let shown = "";
+      const update = () => {
+        const time = this.video().currentTime - this.captionDelay;
+        const lines = cues.filter((cue) => time >= cue.start && time < cue.end).map((cue) => cue.text);
+        if (lines.join("|") !== shown) {
+          shown = lines.join("|");
+          this.render(lines);
+        }
+        requestAnimationFrame(update);
+      };
+      update();
     }
   };
 `;

@@ -82,7 +82,6 @@ test("keeps the history consistent for any sequence of events", async () => {
           const before = env.video.currentTime;
           const hadTarget = env.api.getBackTarget(env.video) !== null;
           await env.api.jumpToPreviousCue();
-          env.api.releaseSuppression();
           if (hadTarget) expect(env.video.currentTime).toBeLessThan(before);
           else expect(env.video.currentTime).toBe(before);
         }
@@ -95,4 +94,34 @@ test("keeps the history consistent for any sequence of events", async () => {
     }),
     { numRuns: 300 }
   );
+});
+
+test("matches a line rendered again at a slightly different time", async () => {
+  const env = loadCues();
+  const show = (text, time) => {
+    env.video.currentTime = time;
+    env.api.setOnScreen(true);
+    env.api.recordCueStart([text]);
+  };
+  show("first line", 1);
+  endCue(env, 4);
+  show("second line", 4.51);
+  env.video.currentTime = 5;
+  await env.api.jumpToPreviousCue();
+  await env.api.jumpToPreviousCue();
+  show("first line", 1.1);
+  env.video.currentTime = 4.3;
+  show("second line", 4.62);
+  expect(env.api.state().history.map((entry) => entry.time)).toEqual([1, 4.51]);
+  expect(env.api.state().index).toBe(1);
+});
+
+test("records two identical consecutive lines as separate subtitles", () => {
+  const env = loadCues();
+  for (const time of [1, 2]) {
+    env.video.currentTime = time;
+    env.api.recordCueStart(["Yes."]);
+    endCue(env, time + 0.9);
+  }
+  expect(env.api.state().history.map((entry) => entry.time)).toEqual([1, 2]);
 });

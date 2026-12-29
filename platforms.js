@@ -56,6 +56,8 @@ const NSE_PLATFORMS = {
     allowStructuralFallback: false,
     isIgnoredLine: (lineEl) => !!lineEl.closest(".caption-window")?.querySelector("svg, img"),
     processDebounceMs: 180,
+    pauseBeforeCueSec: 0.2,
+    rewindToCueEnd: true,
     processMaxWaitMs: 250,
     areCaptionsEnabled: () => {
       const button = document.querySelector("#movie_player .ytp-subtitles-button");

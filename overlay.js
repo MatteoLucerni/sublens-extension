@@ -404,6 +404,9 @@ function reconcileLines(lineContainers) {
   const incoming = lineContainers.map((lineEl) => ({ lineEl, text: getLineText(lineEl) }));
   const usedOldIndexes = new Set();
   const newActiveLines = [];
+  const startedLines = [];
+  const endedLines = [];
+  const time = getVideo()?.currentTime;
   let hasNewCue = false;
   let hasRemovedCue = false;
   let textChanged = false;
@@ -422,10 +425,16 @@ function reconcileLines(lineContainers) {
       usedOldIndexes.add(matchIndex);
       const line = activeLines[matchIndex];
       line.lineEl = lineEl;
+      line.goneTime = null;
       if (line.lastText !== text) {
         line.overlay.replaceChildren(...buildTokens(text));
         line.lastText = text;
         textChanged = true;
+        if (PLATFORM.cueBoundaryOnTextChange) {
+          endedLines.push({ ...line });
+          line.cue = null;
+          startedLines.push(line);
+        }
       }
       newActiveLines.push(line);
     } else {
@@ -433,13 +442,16 @@ function reconcileLines(lineContainers) {
       hasNewCue = true;
       const overlay = createOverlay(lineEl);
       overlay.replaceChildren(...buildTokens(text));
-      newActiveLines.push({ lineEl, overlay, lastText: text });
+      const line = { lineEl, overlay, lastText: text, cue: null, goneTime: null };
+      newActiveLines.push(line);
+      startedLines.push(line);
     }
   }
 
   for (let i = 0; i < activeLines.length; i++) {
     if (!usedOldIndexes.has(i)) {
       activeLines[i].overlay.remove();
+      endedLines.push(activeLines[i]);
       hasRemovedCue = true;
     }
   }
@@ -450,19 +462,23 @@ function reconcileLines(lineContainers) {
   if (!PLATFORM.repositionOnlyOnChange || layoutChanged || settling || hasNativeGeometryChanged()) layoutOverlays();
   for (const line of activeLines) syncNativeVisibility(line);
 
-  const textBoundary = !!PLATFORM.cueBoundaryOnTextChange && textChanged;
-  if (hasRemovedCue || textBoundary) markCueEnded();
-  if (hasNewCue || textBoundary) recordCueStart();
+  endCuesOfLines(endedLines, time);
+  if (startedLines.length > 0) {
+    const startTime = getCaptionSeenTime(startedLines.map((line) => line.lineEl), time);
+    const cue = recordCueStart(startedLines.map((line) => line.lastText), startTime);
+    for (const line of startedLines) line.cue = cue;
+  }
   updateBackButton();
 }
 
 function removeAllOverlays() {
-  if (activeLines.length > 0) markCueEnded();
   for (const line of activeLines) {
     line.overlay.remove();
     if (line.lineEl) line.lineEl.style.visibility = "";
   }
+  const endedLines = activeLines;
   activeLines = [];
+  endCuesOfLines(endedLines, getVideo()?.currentTime);
   layoutPending = false;
   updateBackButton();
 }

@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.21]
+
+### Fixed
+- Subtitles no longer cover the preview shown while hovering the progress bar on Netflix, Prime Video and YouTube. The part under the image and its time label is hidden, and follows the preview as it moves.
+
 ## [1.6.20]
 
 ### Fixed

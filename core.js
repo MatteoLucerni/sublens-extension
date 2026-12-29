@@ -82,6 +82,7 @@ let wasPlayingBeforePause = false;
 let interactionMediaKey = null;
 let idleReleaseTimer = null;
 let lastPointer = null;
+let coveredClipFrame = null;
 let stillHoverOrigin = null;
 let overlayPress = false;
 let selectionStart = null;

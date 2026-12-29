@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.6]
+
+### Changed
+- Translation: repeated lookups are answered from a temporary cache (up to 300 translations, kept in `chrome.storage.session` and cleared when the browser closes; up to 30 pronunciations, kept in memory), so they are instant and send nothing to Google Translate.
+- Translation: all the definitions of a word are translated with one request instead of up to four, and none when the subtitles are already in the translation language.
+
+### Fixed
+- Translation: a request that never completes now fails after 8 seconds instead of leaving the popup loading, and a temporary network or server error is retried once. Rate-limit responses are never retried.
+
 ## [1.6.3]
 
 ### Added

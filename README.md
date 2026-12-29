@@ -76,7 +76,7 @@ The first time you land on Netflix after installing, a centered overlay asks you
 
 ### Privacy by Design
 
-No account, no sign-in, no analytics, no tracking. The only data sent anywhere is the word or phrase you actively select, sent to Google Translate solely to return its translation and pronunciation. See the [Privacy Policy](https://getsublens.com/privacy.html) for details.
+No account, no sign-in, no analytics, no tracking. The only data sent anywhere is the word or phrase you actively select, sent to Google Translate solely to return its translation and pronunciation. Recent results are cached on your device until the browser closes, so repeated lookups send nothing. See the [Privacy Policy](https://getsublens.com/privacy.html) for details.
 
 ---
 
@@ -172,7 +172,7 @@ All logging is gated behind a single flag defined in `env.js` (`self.DEV_MODE`),
 ## Permissions
 
 - `scripting`: used to inject a script into the page's main world to call the internal player API (Netflix seek and source-language detection, YouTube source-language detection).
-- `storage`: used by `chrome.storage.sync` to persist the settings.
+- `storage`: used by `chrome.storage.sync` to persist the settings and by `chrome.storage.session` to cache recent translations until the browser closes.
 - Content scripts run on `netflix.com`, `youtube.com` and `primevideo.com` (declared under `content_scripts.matches`; Prime Video needs no host permission because the background never injects into it).
 - `host_permissions` for `netflix.com` and `youtube.com` (MAIN-world player API access), `translate.googleapis.com` (background fetches for translation/dictionary data), and `translate.google.com` (background fetches for text-to-speech audio).
 

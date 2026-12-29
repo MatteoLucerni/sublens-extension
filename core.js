@@ -24,6 +24,7 @@ const ONBOARDING_BLOCKED_EVENTS = [
   "keydown",
   "keyup"
 ];
+const CLIP_SPREAD_PX = 5000;
 const FRAME_CLIP_MAX_DEPTH = 12;
 const NATIVE_ALIGN_TOLERANCE_PX = 4;
 const BLUR_RATIO = 0.24;

@@ -278,7 +278,7 @@ function onLayoutTick() {
   syncActivePlayer();
   checkOverlayLayout();
   updateNativeCaptions();
-  clipOverlaysUnderHeader();
+  clipCoveredOverlays();
 }
 
 function isCurrentPlatformEnabled() {
@@ -379,7 +379,7 @@ for (const type of ["pointerup", "mouseup", "click"]) {
 
 window.addEventListener("resize", repositionAllOverlays);
 
-window.addEventListener("scroll", clipOverlaysUnderHeader, { passive: true });
+window.addEventListener("scroll", clipCoveredOverlays, { passive: true });
 
 document.addEventListener("fullscreenchange", () => {
   log("fullscreenchange", document.fullscreenElement);

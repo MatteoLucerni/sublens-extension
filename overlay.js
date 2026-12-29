@@ -365,20 +365,39 @@ function layoutOverlays() {
     entry.line.nativeSignature = entry.signature;
     syncNativeVisibility(entry.line);
   }
-  clipOverlaysUnderHeader();
+  clipCoveredOverlays();
   if (followsFrame) repositionOpenPopup();
 }
 
-function clipOverlaysUnderHeader() {
-  if (!PLATFORM.pageHeaderSelector) return;
-  const header = document.fullscreenElement ? null : document.querySelector(PLATFORM.pageHeaderSelector);
-  const headerRect = header?.getBoundingClientRect();
-  const headerBottom = headerRect?.height > 0 ? headerRect.bottom : 0;
+function getCoveringRects() {
+  const root = document.fullscreenElement ?? document;
+  return Array.from(root.querySelectorAll(PLATFORM.coveringSelectors.join(",")))
+    .map((el) => el.getBoundingClientRect())
+    .filter((rect) => rect.width > 0 && rect.height > 0);
+}
+
+function getUncoveredClipPath(rect, coveringRects) {
+  const holes = coveringRects.filter(
+    (cover) =>
+      cover.left < rect.right && cover.right > rect.left && cover.top < rect.bottom && cover.bottom > rect.top
+  );
+  if (holes.length === 0) return "";
+  const box = (left, top, right, bottom) => `M${left} ${top}H${right}V${bottom}H${left}Z`;
+  const spread = CLIP_SPREAD_PX;
+  const outer = box(-spread, -spread, rect.width + spread, rect.height + spread);
+  const inner = holes.map((cover) =>
+    box(cover.left - rect.left, cover.top - rect.top, cover.right - rect.left, cover.bottom - rect.top)
+  );
+  return `path(evenodd, "${outer}${inner.join("")}")`;
+}
+
+function clipCoveredOverlays() {
+  if (!PLATFORM.coveringSelectors) return;
+  const coveringRects = getCoveringRects();
   const elements = activeLines.map((line) => line.overlay);
   if (backButton) elements.push(backButton);
   for (const el of elements) {
-    const covered = headerBottom - el.getBoundingClientRect().top;
-    el.style.clipPath = headerBottom > 0 && covered > 0 ? `inset(${covered}px -100px -100px -100px)` : "";
+    el.style.clipPath = getUncoveredClipPath(el.getBoundingClientRect(), coveringRects);
   }
 }
 

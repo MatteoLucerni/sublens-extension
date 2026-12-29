@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.5]
+
+### Fixed
+- Performance: the subtitle container's HTML and text are no longer read on every subtitle update when logging is off. The cost was highest on Prime Video, where that container is the whole player.
+
 ## [1.6.4]
 
 ### Fixed

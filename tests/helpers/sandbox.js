@@ -16,6 +16,7 @@ function loadCues() {
     seeking: false,
     paused: false,
     isConnected: true,
+    addEventListener: () => {},
     play() {
       this.paused = false;
       return Promise.resolve();

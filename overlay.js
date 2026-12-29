@@ -28,7 +28,7 @@ function onVideoPause(e) {
     clearPauseSchedule();
   } else if (isPauseScheduled()) {
     setTimeout(() => {
-      if (video?.paused) clearPauseSchedule();
+      if (video?.paused && !video.seeking) clearPauseSchedule();
     }, PAUSE_CONFIRM_USER_MS);
   } else {
     clearPauseSchedule();
@@ -38,6 +38,7 @@ function onVideoPause(e) {
 
 function onVideoPlay(e) {
   const video = e.target;
+  releaseHeldReplay();
   if (extensionPaused) {
     setTimeout(() => {
       if (!video.paused) extensionPaused = false;

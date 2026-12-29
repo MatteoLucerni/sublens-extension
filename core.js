@@ -38,7 +38,7 @@ const SELECTION_DEBOUNCE_MS = 1200;
 const CUE_HISTORY_EPSILON_SEC = 0.05;
 const CUE_MATCH_WINDOW_SEC = 0.5;
 const PAUSE_BEFORE_NEXT_CUE_SEC = 0.05;
-const PAUSE_SCHEDULE_SAFETY_MS = 15000;
+const PAUSE_RECHECK_MIN_MS = 250;
 const PAUSE_CONFIRM_USER_MS = 600;
 const IDLE_RELEASE_DELAY_MS = 150;
 const CUE_HISTORY_MAX_AGE_SEC = 30;
@@ -77,6 +77,8 @@ let cueHistory = [];
 let cueIndex = -1;
 let cueHistoryMediaKey = null;
 let cueJumpSeekUntil = 0;
+let cueJumpSeeks = [];
+let backgroundSeekFailed = false;
 let lastKnownVideoTime = 0;
 let captionSeenTimes = new WeakMap();
 let replayedCue = null;
@@ -85,6 +87,7 @@ let replayLanded = false;
 let pauseScheduleCleanup = null;
 let pauseScheduleTimer = null;
 let cueToPauseAtEnd = null;
+let replayHeld = false;
 let cueRestartable = false;
 let backButton = null;
 
@@ -105,6 +108,10 @@ function getVideo() {
 function getActivePlayer() {
   if (!PLATFORM.playerFrameSelector) return null;
   return getVideo()?.closest(PLATFORM.playerFrameSelector) ?? null;
+}
+
+function isExtensionContextValid() {
+  return !!chrome.runtime?.id;
 }
 
 function getAppendTarget() {

@@ -29,6 +29,7 @@ const NSE_PLATFORMS = {
     cueRootSelector: '[class*="timedtext-text-container"]',
     usesBackgroundSeek: true,
     processDebounceMs: 0,
+    pauseBeforeCueSec: 0.2,
     areCaptionsEnabled: () => {
       const root = document.documentElement;
       root.removeAttribute("data-nse-captions");

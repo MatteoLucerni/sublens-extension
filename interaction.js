@@ -210,9 +210,32 @@ function onWordCtrlClick(span) {
   selectionTimer = setTimeout(() => finalizeSelection(anchorRect), SELECTION_DEBOUNCE_MS);
 }
 
+function isInsideOverlay(target) {
+  return target instanceof Element && !!target.closest(".nse-overlay");
+}
+
+function stopOverlayPress(e) {
+  if ((e.type === "pointerup" || e.type === "mouseup") && !overlayPress) return;
+  e.stopPropagation();
+}
+
+function onPressStart(e) {
+  overlayPress = isInsideOverlay(e.target);
+}
+
+function onPressEnd(e) {
+  if (!overlayPress) return;
+  if (!isInsideOverlay(e.target)) stopPlayerEvent(e);
+  if (e.type === "mouseup") {
+    setTimeout(() => {
+      overlayPress = false;
+    }, 0);
+  }
+}
+
 function stopDragTracking() {
   document.removeEventListener("mousemove", onWordDragMove);
-  document.removeEventListener("mouseup", onWordDragEnd);
+  document.removeEventListener("mouseup", onWordDragEnd, { capture: true });
   document.removeEventListener("keydown", onDragEscape);
 }
 
@@ -233,7 +256,7 @@ function onWordMouseDown(e) {
   pauseForInteraction();
 
   document.addEventListener("mousemove", onWordDragMove);
-  document.addEventListener("mouseup", onWordDragEnd);
+  document.addEventListener("mouseup", onWordDragEnd, { capture: true });
   document.addEventListener("keydown", onDragEscape);
 }
 
@@ -579,7 +602,7 @@ function removePopup() {
 
   cancelSelection();
   releaseInteraction();
-  if (!getVideo()?.paused) blurUnheldOverlays();
+  if (!isRevealedByPause()) blurUnheldOverlays();
 }
 
 function onOutsideClick(e) {

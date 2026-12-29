@@ -394,6 +394,12 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 document.addEventListener("keydown", onGlobalKeydown, { capture: true });
 
+document.addEventListener("mousemove", onPointerMove, { capture: true, passive: true });
+document.addEventListener("pointerdown", onPressStart, { capture: true });
+for (const type of ["pointerup", "mouseup", "click"]) {
+  document.addEventListener(type, onPressEnd, { capture: true });
+}
+
 window.addEventListener("resize", repositionAllOverlays);
 
 document.addEventListener("fullscreenchange", () => {
@@ -407,6 +413,9 @@ document.addEventListener("fullscreenchange", () => {
 window.addEventListener("yt-navigate-finish", () => {
   log("yt-navigate-finish", location.href);
   if (!nseStarted) return;
+  removePopupElement();
+  cancelSelection();
+  releaseInteractionWhenIdle();
   removeAllOverlays();
   resetCueHistory();
   syncSubtitleContainer();

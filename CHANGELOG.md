@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [1.6.14]
+## [1.6.18]
 
 ### Fixed
 - A pointer resting where subtitles appear no longer pauses the video at every new line, and no longer stops a replay as soon as it starts. The video pauses only when the pointer really moves onto a subtitle.
@@ -13,6 +13,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - YouTube: the popup closes when another page opens, and no longer leaves the video paused.
 - In fullscreen, clicks, double clicks and drags that start on a subtitle no longer reach the player.
 - With "Remove blur when paused" off, subtitles shown or left with the pointer while the video is paused stay blurred.
+
+## [1.6.17]
+
+### Changed
+- Prime Video: with blur off, subtitles keep a fixed position above the controls instead of moving when the controls appear or hide. Blurred subtitles still follow the player's own caption until they are revealed.
+
+### Fixed
+- Netflix: the title and buttons over a trailer on a browse page are no longer hidden and turned into clickable subtitles.
+- Netflix: the subtitle on screen no longer jumps when the player controls first appear, and the controls height is remembered after a resize.
+- Subtitles and the open translation popup follow the player when it changes size or enters another layout, instead of staying where they were until the popup is closed.
+- YouTube: subtitles no longer cover the page header while scrolling.
+- YouTube: the "click the gear for settings" captions hint is readable again.
+- The first-run screen is visible when the player is already in fullscreen, and its clicks and keys no longer reach the player.
+
+## [1.6.16]
+
+### Fixed
+- A long translation popup no longer runs past the end of a small window: it is never taller than the window and its content scrolls.
+- The pronunciation no longer plays after the popup is closed, and it stops when the popup closes while it is playing.
+- Clicking a word inside single quotes looks up and pronounces the word without the quotes. Apostrophes that belong to a word, such as `goin'` or `po'`, are kept.
+- Right-to-left subtitles, such as Arabic, keep the direction of the player's own subtitles, so dashes and punctuation stay on the correct side.
+- Vertical subtitles, such as Japanese ones, are left as the player draws them instead of being redrawn horizontally as one clickable block.
 
 ## [1.6.12]
 

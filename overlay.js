@@ -70,6 +70,10 @@ function findStyleSource(lineEl) {
   return textNode?.parentElement ?? lineEl;
 }
 
+function isVerticalLine(lineEl) {
+  return getComputedStyle(findStyleSource(lineEl)).writingMode !== "horizontal-tb";
+}
+
 function getLineText(lineEl) {
   const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   let text = "";
@@ -116,16 +120,21 @@ function findControlsElement() {
   return null;
 }
 
+function measureControls(frame) {
+  const height = findControlsElement()?.getBoundingClientRect().height ?? 0;
+  if (height <= 0 || height > frame.height * MAX_CONTROLS_RESERVED_RATIO) return;
+  maxControlsHeight = Math.max(maxControlsHeight, height);
+  lastControlsHeight = maxControlsHeight;
+}
+
 function getControlsReservedHeight(frame) {
   const maxReserved = frame.height * MAX_CONTROLS_RESERVED_RATIO;
-  const el = findControlsElement();
-  if (el) {
-    const height = el.getBoundingClientRect().height;
-    if (height > 0 && height <= maxReserved) maxControlsHeight = Math.max(maxControlsHeight, height);
-  }
+  measureControls(frame);
   let reserved = FALLBACK_CONTROLS_HEIGHT;
   if (maxControlsHeight > 0) {
     reserved = maxControlsHeight;
+  } else if (lastControlsHeight > 0) {
+    reserved = lastControlsHeight;
   } else if (PLATFORM.controlsReservedHeightRatio) {
     reserved = Math.max(FALLBACK_CONTROLS_HEIGHT, frame.height * PLATFORM.controlsReservedHeightRatio);
   }
@@ -198,7 +207,7 @@ function getLayoutFrame() {
 }
 
 function isOverlayPinned() {
-  if (!PLATFORM.pinOnlyWhenRevealed) return true;
+  if (!PLATFORM.pinOnlyWhenRevealed || !settings.subtitleBlurEnabled) return true;
   return activeLines.some((line) => line.overlay.classList.contains("revealed"));
 }
 
@@ -278,13 +287,19 @@ function layoutOverlays() {
     return;
   }
   const key = getLayoutKey(frame);
-  if (key !== lastLayoutKey) {
-    lastLayoutKey = key;
+  const keyChanged = key !== lastLayoutKey;
+  if (keyChanged) {
     maxControlsHeight = 0;
     layoutSettleUntil = performance.now() + LAYOUT_SETTLE_MS;
+    if (lastLayoutKey !== "") frameMovedUntil = layoutSettleUntil;
+    lastLayoutKey = key;
   }
 
-  const frozen = isLayoutFrozen();
+  const allUnplaced = activeLines.every((line) => line.overlay.classList.contains("nse-unplaced"));
+  if (keyChanged || allUnplaced) reservedControlsHeight = getControlsReservedHeight(frame);
+
+  const followsFrame = performance.now() < frameMovedUntil;
+  const frozen = !followsFrame && isLayoutFrozen();
   const pinned = isOverlayPinned();
   const entries = [];
   for (const line of activeLines) {
@@ -311,7 +326,7 @@ function layoutOverlays() {
   }
 
   const nativeBottom = Math.max(...entries.map((entry) => entry.rect.bottom));
-  const pinnedBottom = frame.bottom - getControlsReservedHeight(frame);
+  const pinnedBottom = frame.bottom - reservedControlsHeight;
   const bandTop = frame.top + frame.height * BOTTOM_BAND_RATIO;
   const inBottomBand = nativeBottom >= bandTop;
   const bottomGroupStart = getBottomGroupStart(entries, bandTop);
@@ -350,6 +365,21 @@ function layoutOverlays() {
     entry.line.nativeSignature = entry.signature;
     syncNativeVisibility(entry.line);
   }
+  clipOverlaysUnderHeader();
+  if (followsFrame) repositionOpenPopup();
+}
+
+function clipOverlaysUnderHeader() {
+  if (!PLATFORM.pageHeaderSelector) return;
+  const header = document.fullscreenElement ? null : document.querySelector(PLATFORM.pageHeaderSelector);
+  const headerRect = header?.getBoundingClientRect();
+  const headerBottom = headerRect?.height > 0 ? headerRect.bottom : 0;
+  const elements = activeLines.map((line) => line.overlay);
+  if (backButton) elements.push(backButton);
+  for (const el of elements) {
+    const covered = headerBottom - el.getBoundingClientRect().top;
+    el.style.clipPath = headerBottom > 0 && covered > 0 ? `inset(${covered}px -100px -100px -100px)` : "";
+  }
 }
 
 function repositionAllOverlays() {
@@ -359,40 +389,61 @@ function repositionAllOverlays() {
 }
 
 function checkOverlayLayout() {
+  const frame = getLayoutFrame();
   if (activeLines.length === 0) {
+    if (frame) measureControls(frame);
     hideBackButton();
     return;
   }
-  const frame = getLayoutFrame();
   const keyChanged = !!frame && getLayoutKey(frame) !== lastLayoutKey;
   const settling = performance.now() < layoutSettleUntil;
   if (keyChanged || layoutPending || settling || hasNativeGeometryChanged()) layoutOverlays();
   updateBackButton();
 }
 
-function splitTokens(text) {
-  return text.match(TOKEN_REGEX) ?? [];
+function getUnquotedParts(parts) {
+  const unquoted = [...parts];
+  let openIndex = -1;
+  parts.forEach((part, i) => {
+    const isWord = LETTER_REGEX.test(part);
+    const isQuote = !isWord && LEADING_QUOTES_REGEX.test(part);
+    const opensQuote = LEADING_QUOTES_REGEX.test(part) || (isWord && /‘$/.test(parts[i - 1] ?? ""));
+    if (opensQuote && (isWord || openIndex === -1)) {
+      openIndex = i;
+      if (isQuote) return;
+    }
+    if (openIndex === -1 || !TRAILING_QUOTES_REGEX.test(part)) return;
+    unquoted[openIndex] = unquoted[openIndex].replace(LEADING_QUOTES_REGEX, "");
+    unquoted[i] = unquoted[i].replace(TRAILING_QUOTES_REGEX, "");
+    openIndex = -1;
+  });
+  return unquoted;
 }
 
-function buildTokens(parts) {
-  return parts.map((part) => {
+function buildTokens(text) {
+  const parts = text.match(TOKEN_REGEX) ?? [];
+  const unquoted = getUnquotedParts(parts);
+  return parts.map((part, i) => {
     if (!LETTER_REGEX.test(part)) return document.createTextNode(part);
 
     const span = document.createElement("span");
     span.className = "nse-word";
-    span.dataset.word = part;
+    span.dataset.word = unquoted[i];
     span.textContent = part;
     return span;
   });
 }
 
 function updateOverlayText(overlay, text) {
-  const parts = splitTokens(text);
+  const tokens = buildTokens(text);
   const nodes = [...overlay.childNodes];
   let kept = 0;
-  while (kept < parts.length && nodes[kept]?.textContent === parts[kept]) kept++;
+  while (kept < tokens.length && nodes[kept]?.textContent === tokens[kept].textContent) {
+    if (tokens[kept] instanceof Element) nodes[kept].dataset.word = tokens[kept].dataset.word;
+    kept++;
+  }
   for (const node of nodes.slice(kept)) node.remove();
-  overlay.append(...buildTokens(parts.slice(kept)));
+  overlay.append(...tokens.slice(kept));
 }
 
 function isRevealedByPause() {
@@ -509,6 +560,7 @@ function reconcileLines(lineContainers) {
   for (let i = 0; i < activeLines.length; i++) {
     if (!usedOldIndexes.has(i)) {
       removeOverlay(activeLines[i].overlay);
+      activeLines[i].lineEl.style.visibility = "";
       endedLines.push(activeLines[i]);
       hasRemovedCue = true;
     }

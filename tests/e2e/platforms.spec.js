@@ -217,6 +217,164 @@ test("youtube: the captions hint with an icon is never tokenized", async ({ open
   await expect(player.words).toHaveText(["Real", "caption"]);
 });
 
+for (const delay of [0, 100, 200]) {
+  test(`youtube: turning the platform off ${delay} ms after a line change leaves nothing behind`, async ({ openPlayer, setSettings }) => {
+    const player = await openPlayer("youtube");
+    await player.show("Hello there");
+    await placed(player);
+    await player.page.waitForTimeout(500);
+    await player.show("Another line");
+    await player.page.waitForTimeout(delay);
+    await setSettings({ youtubeEnabled: false });
+    await player.page.waitForTimeout(600);
+    await expect(player.overlays).toHaveCount(0);
+    await player.show("Third line");
+    await player.page.waitForTimeout(600);
+    await expect(player.overlays).toHaveCount(0);
+    await expect(player.page.locator(".ytp-caption-segment")).toHaveCSS("visibility", "visible");
+  });
+}
+
+async function addHiddenPlayerBefore(player, id) {
+  await player.page.evaluate((playerId) => {
+    const other = document.createElement("div");
+    other.id = playerId;
+    other.className = "html5-video-player";
+    other.style.cssText = "position: relative; width: 0; height: 0; overflow: hidden";
+    const video = document.createElement("video");
+    video.style.cssText = "width: 0; height: 0";
+    const captions = document.createElement("div");
+    captions.id = "ytp-caption-window-container";
+    other.append(video, captions);
+    document.body.prepend(other);
+  }, id);
+}
+
+test("youtube: subtitles work when a channel trailer player comes first", async ({ openPlayer }) => {
+  const player = await openPlayer("youtube");
+  await addHiddenPlayerBefore(player, "c4-player");
+  await player.show("Hello there");
+  await placed(player);
+  await expect(player.words).toHaveText(["Hello", "there"]);
+});
+
+test("youtube: subtitles follow the player from the channel trailer to the video", async ({ openPlayer }) => {
+  const player = await openPlayer("youtube");
+  await player.page.evaluate(() => {
+    const main = document.getElementById("movie_player");
+    const trailer = document.createElement("div");
+    trailer.id = "c4-player";
+    trailer.className = "html5-video-player player";
+    trailer.innerHTML = '<video style="width: 640px; height: 360px"></video>';
+    document.body.prepend(trailer);
+    main.style.display = "none";
+  });
+  await player.page.waitForTimeout(600);
+  await player.page.evaluate(() => {
+    const trailer = document.getElementById("c4-player");
+    trailer.style.width = "0";
+    trailer.querySelector("video").style.width = "0";
+    document.getElementById("movie_player").style.display = "";
+    window.dispatchEvent(new Event("yt-navigate-finish"));
+  });
+  await player.show("Hello there");
+  await placed(player);
+  await expect(player.words).toHaveText(["Hello", "there"]);
+});
+
+test("youtube: subtitles work in a home page preview while the main player is hidden", async ({ openPlayer }) => {
+  const player = await openPlayer("youtube");
+  await player.page.evaluate(() => {
+    const preview = document.getElementById("movie_player");
+    preview.id = "inline-preview-player";
+    preview.classList.add("html5-video-player");
+  });
+  await addHiddenPlayerBefore(player, "movie_player");
+  await player.show("Hello there");
+  await placed(player);
+  await expect(player.words).toHaveText(["Hello", "there"]);
+});
+
+test("youtube: native captions stay visible in a player the overlay does not cover", async ({ openPlayer }) => {
+  const player = await openPlayer("youtube");
+  await player.show("Hello there");
+  await placed(player);
+  await player.page.evaluate(() => {
+    const other = document.createElement("div");
+    other.className = "html5-video-player";
+    other.innerHTML = '<video style="width: 200px; height: 100px"></video><div id="ytp-caption-window-container">' +
+      '<div class="caption-window"><span class="caption-visual-line"><span class="ytp-caption-segment other">Other</span></span></div></div>';
+    document.body.append(other);
+  });
+  await expect(player.page.locator(".ytp-caption-segment.other")).toHaveCSS("visibility", "visible");
+  await expect(player.page.locator("#movie_player .ytp-caption-segment")).toHaveCSS("visibility", "hidden");
+  await expect(player.words).toHaveText(["Hello", "there"]);
+});
+
+test("youtube: native captions come back while the overlay cannot be placed", async ({ openPlayer }) => {
+  const player = await openPlayer("youtube");
+  const resize = (width) =>
+    player.page.evaluate((value) => { fake.video().style.width = value; }, width);
+  await resize("0");
+  await player.show("Hello there");
+  await expect(player.overlays).toHaveCount(1);
+  await expect(player.overlays).toHaveClass(/nse-unplaced/);
+  await expect(player.page.locator(".ytp-caption-segment")).toHaveCSS("visibility", "visible");
+  await resize("960px");
+  await placed(player);
+  await expect(player.page.locator(".ytp-caption-segment")).toHaveCSS("visibility", "hidden");
+});
+
+test("youtube: automatic captions keep up while words arrive quickly", async ({ openPlayer }) => {
+  const player = await openPlayer("youtube");
+  const longestLag = await player.page.evaluate(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    let shown = 0;
+    let longest = 0;
+    const shownAt = [];
+    const check = setInterval(() => {
+      const count = document.querySelectorAll(".nse-overlay:not(.nse-unplaced) .nse-word").length;
+      for (; shown < count; shown++) longest = Math.max(longest, performance.now() - shownAt[shown]);
+      if (shown < shownAt.length) longest = Math.max(longest, performance.now() - shownAt[shown]);
+    }, 10);
+    const words = [];
+    for (let i = 0; i < 20; i++) {
+      words.push("word");
+      shownAt.push(performance.now());
+      fake.show([words.join(" ")]);
+      await wait(120);
+    }
+    clearInterval(check);
+    return longest;
+  });
+  expect(longestLag).toBeLessThan(600);
+});
+
+for (const platform of ["youtube", "netflix"]) {
+  test(`${platform}: a top caption stays in place when a bottom caption is on screen`, async ({ openPlayer }) => {
+    const player = await openPlayer(platform);
+    const positions = await player.page.evaluate(() => {
+      fake.show(["Sign on the wall"]);
+      const top = document.querySelector(".captions");
+      const bottom = top.cloneNode(true);
+      top.style.bottom = "auto";
+      top.style.top = "12px";
+      bottom.style.bottom = "10px";
+      const walker = document.createTreeWalker(bottom, NodeFilter.SHOW_TEXT);
+      walker.nextNode().nodeValue = "Spoken line";
+      top.after(bottom);
+      return { topLine: top.getBoundingClientRect().bottom, bottomLine: bottom.getBoundingClientRect().bottom };
+    });
+    await expect(player.overlays).toHaveCount(2);
+    await placed(player);
+    const top = await player.overlays.filter({ hasText: "Sign" }).boundingBox();
+    const bottom = await player.overlays.filter({ hasText: "Spoken" }).boundingBox();
+    expect(top.y).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(top.y + top.height - positions.topLine)).toBeLessThan(3);
+    expect(bottom.y + bottom.height).toBeLessThanOrEqual(positions.bottomLine - 30);
+  });
+}
+
 test("youtube: automatic captions grow without duplicating lines", async ({ openPlayer }) => {
   const player = await openPlayer("youtube");
   for (const text of ["so", "so today", "so today we", "so today we start"]) {

@@ -18,15 +18,6 @@ async function playLine(openPlayer, platform = "youtube", ...lines) {
   return player;
 }
 
-knownBug("B01: turning the platform off during a line change leaves no overlay", async ({ openPlayer, setSettings }) => {
-  const player = await playLine(openPlayer);
-  await player.page.waitForTimeout(500);
-  await player.show("Another line");
-  await setSettings({ youtubeEnabled: false });
-  await player.page.waitForTimeout(600);
-  expect(await player.overlays.count()).toBe(0);
-});
-
 knownBug("B07: the video resumes when the subtitle disappears under the pointer", async ({ openPlayer }) => {
   const player = await playLine(openPlayer, "netflix");
   await player.words.first().hover();

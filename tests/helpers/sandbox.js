@@ -29,7 +29,10 @@ function loadCues() {
     console,
     URL,
     location: { hostname: "www.youtube.com", pathname: "/watch" },
-    document: { querySelector: (selector) => (selector === "video" ? video : null) },
+    document: {
+      querySelector: (selector) => (selector === "video" ? video : null),
+      querySelectorAll: (selector) => (selector === "video" ? [video] : [])
+    },
     performance: { now: () => clock.now },
     setTimeout: () => 1,
     clearTimeout: () => {},

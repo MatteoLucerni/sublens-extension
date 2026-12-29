@@ -401,14 +401,18 @@ function isPronounceableLang(lang) {
   return typeof lang === "string" && lang && lang !== "auto";
 }
 
+function stopPronunciation() {
+  ttsRequestId++;
+  if (!currentTtsAudio) return;
+  currentTtsAudio.pause();
+  currentTtsAudio = null;
+}
+
 async function playPronunciation(text, lang) {
   if (!isPronounceableLang(lang) || typeof text !== "string" || !text.trim()) return;
 
-  const requestId = ++ttsRequestId;
-  if (currentTtsAudio) {
-    currentTtsAudio.pause();
-    currentTtsAudio = null;
-  }
+  stopPronunciation();
+  const requestId = ttsRequestId;
 
   let result;
   try {
@@ -569,6 +573,7 @@ function removePopupElement() {
   if (!popup) return false;
 
   popup.remove();
+  stopPronunciation();
   document.removeEventListener("click", onOutsideClick, { capture: true });
   document.removeEventListener("keydown", onEscape);
   return true;

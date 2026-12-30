@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.6.25]
+
+### Fixed
+- YouTube and Netflix: videos that play as a preview, for example when hovering a thumbnail on the home page or in the Netflix catalog, keep the site's own subtitles. Sublens works only in the real player.
+
 ## [1.6.24]
 
 ### Fixed

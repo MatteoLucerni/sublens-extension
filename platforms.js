@@ -1,5 +1,9 @@
-function selectLargestVideo() {
-  const videos = document.querySelectorAll("video");
+const YOUTUBE_PREVIEW_SELECTOR = "ytd-video-preview, #inline-preview-player";
+
+function selectLargestVideo(excludedSelector) {
+  const videos = Array.from(document.querySelectorAll("video")).filter(
+    (video) => !excludedSelector || !video.closest(excludedSelector)
+  );
   if (videos.length <= 1) return videos[0] ?? null;
   let best = null;
   let bestArea = -1;
@@ -28,6 +32,7 @@ const NSE_PLATFORMS = {
     lineContainerSelector: '[class*="timedtext-text-container"]',
     cueRootSelector: '[class*="timedtext-text-container"]',
     usesBackgroundSeek: true,
+    isPlayerPage: () => /(^|\/)watch(\/|$)/.test(location.pathname),
     coveringSelectors: [
       '[data-uia="watch-video-episode-preview"]',
       '[data-uia="selector-episode"]',
@@ -60,7 +65,8 @@ const NSE_PLATFORMS = {
     controlsGapRatio: 0.03,
     coveringSelectors: ["#masthead-container", ".ytp-tooltip-bg", ".ytp-tooltip-progress-bar-pill"],
     playerFrameSelector: "#movie_player, .html5-video-player",
-    selectVideo: selectLargestVideo,
+    previewSelector: YOUTUBE_PREVIEW_SELECTOR,
+    selectVideo: () => selectLargestVideo(YOUTUBE_PREVIEW_SELECTOR),
     usesImageSubtitleGuard: false,
     allowContainerTextFallback: false,
     isIgnoredLine: (lineEl) => !!lineEl.closest(".caption-window")?.querySelector("svg, img"),
@@ -106,7 +112,7 @@ const NSE_PLATFORMS = {
     },
     processDebounceMs: 0,
     cleanLineText: (text) => text,
-    selectVideo: selectLargestVideo
+    selectVideo: () => selectLargestVideo()
   }
 };
 

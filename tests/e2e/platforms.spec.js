@@ -282,17 +282,56 @@ test("youtube: subtitles follow the player from the channel trailer to the video
   await expect(player.words).toHaveText(["Hello", "there"]);
 });
 
-test("youtube: subtitles work in a home page preview while the main player is hidden", async ({ openPlayer }) => {
-  const player = await openPlayer("youtube");
-  await player.page.evaluate(() => {
-    const preview = document.getElementById("movie_player");
-    preview.id = "inline-preview-player";
-    preview.classList.add("html5-video-player");
+async function addHoverPreview(player, width) {
+  await player.page.evaluate((size) => {
+    const preview = document.createElement("ytd-video-preview");
+    preview.innerHTML = '<div id="inline-preview-player" class="html5-video-player" style="position: relative">' +
+      `<video style="width: ${size}px; height: ${size / 2}px"></video><div id="ytp-caption-window-container">` +
+      '<div class="caption-window"><span class="caption-visual-line"><span class="ytp-caption-segment preview">Preview line</span></span></div></div></div>';
+    document.body.append(preview);
+  }, width);
+}
+
+for (const mainPlayer of ["missing", "hidden"]) {
+  test(`youtube: a hover preview keeps its own subtitles while the main player is ${mainPlayer}`, async ({ openPlayer }) => {
+    const player = await openPlayer("youtube");
+    await player.page.evaluate(() => document.getElementById("movie_player").remove());
+    if (mainPlayer === "hidden") await addHiddenPlayerBefore(player, "movie_player");
+    await addHoverPreview(player, 700);
+    const segment = player.page.locator(".ytp-caption-segment.preview");
+    await expect(segment).toHaveCSS("visibility", "visible", { timeout: 100 });
+    await player.page.waitForTimeout(800);
+    await expect(segment).toHaveCSS("visibility", "visible");
+    await expect(player.overlays).toHaveCount(0);
   });
-  await addHiddenPlayerBefore(player, "movie_player");
+}
+
+test("youtube: a hover preview larger than the player does not take its subtitles over", async ({ openPlayer }) => {
+  const player = await openPlayer("youtube");
+  await player.show("Hello there");
+  await placed(player);
+  await addHoverPreview(player, 1200);
+  await player.page.waitForTimeout(800);
+  await expect(player.page.locator(".ytp-caption-segment.preview")).toHaveCSS("visibility", "visible");
+  await expect(player.words).toHaveText(["Hello", "there"]);
+  await player.show("Next line");
+  await expect(player.words).toHaveText(["Next", "line"]);
+});
+
+test("netflix: catalog previews keep their own subtitles, the player does not", async ({ openPlayer }) => {
+  const player = await openPlayer("netflix", "https://www.netflix.com/browse");
+  await player.show("Preview line");
+  await player.page.waitForTimeout(800);
+  await expect(player.overlays).toHaveCount(0);
+  await expect(player.page.locator(player.config.nativeLine)).toHaveCSS("visibility", "visible");
+  await player.page.evaluate(() => history.pushState({}, "", "/watch/1"));
   await player.show("Hello there");
   await placed(player);
   await expect(player.words).toHaveText(["Hello", "there"]);
+  await player.page.evaluate(() => history.pushState({}, "", "/browse"));
+  await player.show("Preview again");
+  await expect(player.overlays).toHaveCount(0);
+  await expect(player.page.locator(player.config.nativeLine)).toHaveCSS("visibility", "visible");
 });
 
 test("youtube: native captions stay visible in a player the overlay does not cover", async ({ openPlayer }) => {

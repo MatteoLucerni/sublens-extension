@@ -58,10 +58,10 @@ const test = base.extend({
     await use((values) => worker.evaluate((settings) => chrome.storage.sync.set(settings), values));
   },
   openPlayer: async ({ context, worker }, use) => {
-    await use(async (platform) => {
+    await use(async (platform, url) => {
       const config = PLATFORM_PAGES[platform];
       const page = await context.newPage();
-      await page.goto(config.url);
+      await page.goto(url ?? config.url);
       await page.evaluate(() => fake.loadMedia());
       return createPlayer(page, config);
     });

@@ -11,6 +11,7 @@ function readSources(files) {
 
 function loadCues() {
   const video = {
+    closest: () => null,
     currentTime: 0,
     currentSrc: "blob:episode-1",
     seeking: false,

@@ -25,11 +25,17 @@ async function seekPlayer(timeMs) {
   }
 }
 
+function isInsidePreview(el) {
+  return !!PLATFORM.previewSelector && !!el.closest(PLATFORM.previewSelector);
+}
+
 function findCanonicalContainer() {
+  if (PLATFORM.isPlayerPage && !PLATFORM.isPlayerPage()) return null;
   const root = getActivePlayer() ?? document;
   for (const selector of SELECTOR_CHAIN) {
-    const el = root.querySelector(selector);
-    if (el) return el;
+    for (const el of root.querySelectorAll(selector)) {
+      if (!isInsidePreview(el)) return el;
+    }
   }
   return null;
 }
